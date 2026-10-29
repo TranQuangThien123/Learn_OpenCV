@@ -1,13 +1,13 @@
 # Tài Liệu Đặc Tả Yêu Cầu & Agile User Stories: AI Fitness Multi-Tracker
 
 > **Dự án:** Hệ thống theo dõi và đánh giá tư thế tập thể dục bằng Trí tuệ nhân tạo (AI Fitness Multi-Tracker)  
-> **Phương pháp tiếp cận:** Agile Software Development (Scrum & Extreme Programming - XP) dựa trên tài liệu *Chapter 3 – Agile Software Development (Ian Sommerville)*.
+> **Phương pháp tiếp cận:** Agile Software Development (Scrum & Extreme Programming - XP).
 
 ---
 
 ## 1. Cấu trúc Product Backlog (Theme -> Epic -> User Stories -> Tasks)
 
-Theo mô hình phân rã yêu cầu của Agile (Slide 14, 15, 21), toàn bộ chức năng của hệ thống được tổ chức từ **Theme** tổng quát xuống các **Epic**, **User Stories** (theo chuẩn *"As a <role>, I want to <goal>, so that <benefit>"*) và các **Implementation Tasks** (nhiệm vụ lập trình cụ thể).
+Theo mô hình phân rã yêu cầu của Agile, toàn bộ chức năng của hệ thống được tổ chức từ **Theme** tổng quát xuống các **Epic**, **User Stories** (theo chuẩn *"As a <role>, I want to <goal>, so that <benefit>"*) và các **Implementation Tasks** (nhiệm vụ lập trình cụ thể).
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
     E3 --> US7["US-07: Chuyển đổi bài tập & Đặt lại bộ đếm"]
 ```
 
-### Bảng tổng hợp Product Backlog (Theo mẫu Slide 15)
+### Bảng tổng hợp Product Backlog
 
 | Epic | Mã US | User Story (Câu chuyện người dùng) | Tasks (Nhiệm vụ triển khai kỹ thuật) | Độ ưu tiên |
 | :--- | :---: | :--- | :--- | :---: |
@@ -40,9 +40,9 @@ flowchart LR
 
 ---
 
-## 2. Chi tiết Kịch bản User Story, Task Cards & Test Cases (Theo chuẩn XP - Slide 22, 23, 31)
+## 2. Chi tiết Kịch bản User Story, Task Cards & Test Cases (Theo chuẩn XP)
 
-Trong Extreme Programming (XP), các yêu cầu phức tạp được mô tả dưới dạng **Story Card kịch bản chi tiết** (tương tự ví dụ *Prescribing medication* ở Slide 22), sau đó tách thành **Task Cards** (Slide 23) và thiết kế **Test Case** trước khi lập trình (Test-first development - Slide 28, 31).
+Trong Extreme Programming (XP), các yêu cầu phức tạp được mô tả dưới dạng **Story Card kịch bản chi tiết**, sau đó tách thành **Task Cards** và thiết kế **Test Case** trước khi lập trình (Test-first development).
 
 ### 2.1. Story Card: Kịch bản "Theo dõi và đánh giá bài tập đa năng"
 
@@ -58,7 +58,7 @@ Trong Extreme Programming (XP), các yêu cầu phức tạp được mô tả d
 
 ---
 
-### 2.2. Các Thẻ Nhiệm Vụ (Task Cards - Theo mẫu Slide 23)
+### 2.2. Các Thẻ Nhiệm Vụ (Task Cards)
 
 #### **Task Card 1: Lựa chọn bên cơ thể rõ nhất & Làm mượt góc đo (Side Selection & Angle Smoothing)**
 * **Mô tả:** Đảm bảo phép đo hình học chính xác bất kể người tập đứng quay mặt sang trái hay sang phải trước ống kính, đồng thời triệt tiêu hiện tượng nhảy số do nhiễu khung xương từ camera.
@@ -76,7 +76,7 @@ Trong Extreme Programming (XP), các yêu cầu phức tạp được mô tả d
 
 ---
 
-### 2.3. Đặc tả Test Case (Theo chuẩn Test-First Development - Slide 31)
+### 2.3. Đặc tả Test Case (Theo chuẩn Test-First Development)
 
 #### **Test 1: Kiểm tra tư thế và đếm Rep bài Hít đất (Push-up Form & Rep Checking)**
 * **Input:**
@@ -150,7 +150,7 @@ Các yêu cầu chức năng quy định cụ thể những hành vi và tính n
 
 ## 4. Yêu Cầu Phi Chức Năng (Non-Functional Requirements - NFR)
 
-Kết hợp giữa đặc thù kỹ thuật của hệ thống Thị giác máy tính (Computer Vision) và các nguyên lý cốt lõi của **Agile / Extreme Programming** trong tài liệu *Chương 3 (Maintain Simplicity, Refactoring, Testability, Embrace Change)*:
+Kết hợp giữa đặc thù kỹ thuật của hệ thống Thị giác máy tính (Computer Vision) và các nguyên lý cốt lõi của **Agile / Extreme Programming** (*Maintain Simplicity, Refactoring, Testability, Embrace Change*):
 
 ### 4.1. Hiệu năng & Thời gian thực (Performance & Real-time Processing)
 * **NFR-01 (Tốc độ khung hình - FPS):** Hệ thống phải duy trì tốc độ xử lý đạt tối thiểu **20 - 30 FPS** trên máy tính cá nhân tiêu chuẩn (chạy CPU), đảm bảo luồng video và khung xương chuyển động mượt mà không có độ trễ gây khó chịu cho người tập.
@@ -166,21 +166,21 @@ Kết hợp giữa đặc thù kỹ thuật của hệ thống Thị giác máy 
 * **NFR-07 (Quản lý tài nguyên phần cứng an toàn):** Việc khởi tạo và đọc luồng camera phải được bọc trong khối `try...finally` để đảm bảo dù có lỗi ngoại lệ xảy ra, webcam (`cap.release()`), cửa sổ OpenCV (`cv2.destroyAllWindows()`) và tiến trình MediaPipe (`detector.close()`) luôn được giải phóng sạch sẽ.
 
 ### 4.4. Khả năng bảo trì, Mở rộng & Chuẩn Agile/XP (Maintainability & Extensibility)
-* **NFR-08 (Thiết kế đơn giản & Dễ mở rộng - *Agile Principle: Maintain Simplicity & Embrace Change*):** Hệ thống tuân thủ kiến trúc phân tầng rõ ràng (`core`, `exercises`, `ui`). Mọi bài tập đều kế thừa từ lớp trừu tượng `BaseExercise` (Slide 26 - *Re-organization of a class hierarchy to remove duplicate code*). Việc thêm một bài tập mới (ví dụ: *Bicep Curl*, *Lunge*) chỉ cần tạo 1 lớp con kế thừa `BaseExercise` mà không phải sửa đổi cấu trúc của `HUDRenderer` hay `PoseDetector`.
-* **NFR-09 (Mã nguồn tự mô tả & Liên tục tái cấu trúc - *XP Practice: Refactoring & Minimal Documentation*):** Tuân thủ triết lý Agile trên Slide 25 - 26: loại bỏ mã trùng lặp (đưa hàm `calculate_angle` và `AngleSmoother` về `core/utils.py`), đặt tên thuộc tính/phương thức rõ nghĩa kèm Docstring ngắn gọn ngay trong code để giảm thiểu sự phụ thuộc vào tài liệu thiết kế cồng kềnh bên ngoài.
+* **NFR-08 (Thiết kế đơn giản & Dễ mở rộng - *Agile Principle: Maintain Simplicity & Embrace Change*):** Hệ thống tuân thủ kiến trúc phân tầng rõ ràng (`core`, `exercises`, `ui`). Mọi bài tập đều kế thừa từ lớp trừu tượng `BaseExercise` nhằm tái sử dụng mã nguồn và loại bỏ trùng lặp. Việc thêm một bài tập mới (ví dụ: *Bicep Curl*, *Lunge*) chỉ cần tạo 1 lớp con kế thừa `BaseExercise` mà không phải sửa đổi cấu trúc của `HUDRenderer` hay `PoseDetector`.
+* **NFR-09 (Mã nguồn tự mô tả & Liên tục tái cấu trúc - *XP Practice: Refactoring & Minimal Documentation*):** Loại bỏ mã trùng lặp (đưa hàm `calculate_angle` và `AngleSmoother` về `core/utils.py`), đặt tên thuộc tính/phương thức rõ nghĩa kèm Docstring ngắn gọn ngay trong code để giảm thiểu sự phụ thuộc vào tài liệu thiết kế cồng kềnh bên ngoài.
 * **NFR-10 (Khả năng kiểm thử tự động - *XP Practice: Test-Driven Development & Test Automation*):** Logic tính toán góc và cập nhật trạng thái bài tập (`update(body_data, frame, dt)`) nhận dữ liệu tọa độ đầu vào độc lập với phần cứng camera, cho phép viết các kịch bản Unit Test tự động (như `exercise_test.py` hoặc `pytest`/`unittest`) giả lập tọa độ khớp để kiểm thử toàn bộ các trường hợp biên (Boundary cases) trước mỗi bản phát hành (Release).
 
 ---
 
 ## 5. Ước Lượng Lịch Trình & Chi Phí Theo Chức Năng (Agile Schedule & Cost Estimation)
 
-> **Cơ sở lý thuyết từ tài liệu Chương 3:**
-> - **Slide 21 (User stories for requirements):** *"These are written on cards and the development team break them down into implementation tasks. These tasks are the basis of schedule and cost estimates."* (User stories được chia nhỏ thành các Tasks. Các Tasks này là cơ sở để ước lượng lịch trình và chi phí).
-> - **Slide 42 (Scrum terminology - Sprint & Velocity):** Mỗi **Sprint** kéo dài 2 tuần. **Velocity** là ước lượng nỗ lực (Story Points / Giờ công) mà nhóm hoàn thành trong 1 Sprint.
-> - **Slide 54 (Contractual issues):** Hợp đồng trong Agile thường tính chi phí dựa trên **thời gian của lập trình viên (Developer time)** thay vì cố định cứng nhắc từ đầu.
+> **Cơ sở phương pháp luận Agile:**
+> - **Phân rã công việc (User stories to Tasks):** Các User Stories được nhóm phát triển chia nhỏ thành các nhiệm vụ triển khai (Implementation Tasks). Các Tasks này là cơ sở để ước lượng lịch trình và chi phí.
+> - **Kế hoạch theo nhịp (Sprint & Velocity):** Mỗi **Sprint** kéo dài 2 tuần. **Velocity** là ước lượng nỗ lực (Story Points / Giờ công) mà nhóm hoàn thành trong 1 Sprint.
+> - **Định giá theo nỗ lực (Effort-based Costing):** Chi phí trong dự án Agile được tính toán dựa trên thời gian và nỗ lực thực tế của lập trình viên (Developer time) dành cho từng chức năng.
 
 ### 5.1. Giả định thông số dự án (Project Parameters)
-* **Quy mô nhóm (Scrum/XP Team):** 2 Developers (áp dụng *Pair Programming* - Slide 36) + 1 Product Owner / Tester bán thời gian.
+* **Quy mô nhóm (Scrum/XP Team):** 2 Developers (áp dụng *Pair Programming*) + 1 Product Owner / Tester bán thời gian.
 * **Độ dài mỗi Sprint (Iteration):** 2 tuần/Sprint (Tổng dự án gồm **3 Sprints = 6 tuần**).
 * **Quy ước quy đổi nỗ lực (Effort):** `1 Story Point (SP) = 4 giờ làm việc (Man-hours)`.
 * **Đơn giá nhân sự trung bình (Rate):** `150.000 VNĐ / giờ` (tương đương `~600.000 VNĐ / Story Point`).
@@ -200,7 +200,7 @@ Kết hợp giữa đặc thù kỹ thuật của hệ thống Thị giác máy 
 
 ### 5.3. Bảng tổng hợp ngân sách toàn dự án (Total Project Budget)
 
-Ngoài chi phí lập trình trực tiếp cho các chức năng (User Stories), dự án Agile/XP cần ngân sách cho hoạt động **Kiểm thử tự động (TDD/Unit Test - Slide 27)**, **Tái cấu trúc mã nguồn (Refactoring - Slide 24)** và **Hạ tầng phần cứng**:
+Ngoài chi phí lập trình trực tiếp cho các chức năng (User Stories), dự án Agile/XP cần ngân sách cho hoạt động **Kiểm thử tự động (TDD/Unit Test)**, **Tái cấu trúc mã nguồn (Refactoring)** và **Hạ tầng phần cứng**:
 
 | Hạng mục chi phí | Mô tả chi tiết | Thời lượng / Số lượng | Thành tiền (VNĐ) | Tỷ trọng |
 | :--- | :--- | :---: | ---: | :---: |
@@ -211,7 +211,8 @@ Ngoài chi phí lập trình trực tiếp cho các chức năng (User Stories),
 | **TỔNG CỘNG NGÂN SÁCH DỰ ÁN** | **Trọn gói 3 Sprints (6 tuần) - Bàn giao sản phẩm hoàn chỉnh** | **184 giờ + Thiết bị** | **28.800.000 ₫** | **100%** |
 
 > [!TIP]
-> **Nhận xét theo góc độ Quản lý dự án Agile (Slide 16, 48):**
+> **Nhận xét theo góc độ Quản lý dự án Agile:**
 > - **Tốc độ nhóm (Team Velocity):** Trung bình đạt **12 Story Points / Sprint** (tương đương ~48 giờ lập trình/Sprint).
 > - **Phát hành nhỏ (Small Releases):** Chỉ sau **Sprint 1 + Sprint 2** (tốn khoảng **15.600.000 ₫**), khách hàng đã có ngay bản MVP (*Minimum Viable Product*) đếm chuẩn cả 3 bài tập Push-up, Squat, Plank trước khi đầu tư thêm **6.000.000 ₫** ở Sprint 3 để hoàn thiện giao diện HUD chuyên nghiệp.
+
 
