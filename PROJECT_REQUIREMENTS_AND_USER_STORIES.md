@@ -170,49 +170,4 @@ Kết hợp giữa đặc thù kỹ thuật của hệ thống Thị giác máy 
 * **NFR-09 (Mã nguồn tự mô tả & Liên tục tái cấu trúc - *XP Practice: Refactoring & Minimal Documentation*):** Loại bỏ mã trùng lặp (đưa hàm `calculate_angle` và `AngleSmoother` về `core/utils.py`), đặt tên thuộc tính/phương thức rõ nghĩa kèm Docstring ngắn gọn ngay trong code để giảm thiểu sự phụ thuộc vào tài liệu thiết kế cồng kềnh bên ngoài.
 * **NFR-10 (Khả năng kiểm thử tự động - *XP Practice: Test-Driven Development & Test Automation*):** Logic tính toán góc và cập nhật trạng thái bài tập (`update(body_data, frame, dt)`) nhận dữ liệu tọa độ đầu vào độc lập với phần cứng camera, cho phép viết các kịch bản Unit Test tự động (như `exercise_test.py` hoặc `pytest`/`unittest`) giả lập tọa độ khớp để kiểm thử toàn bộ các trường hợp biên (Boundary cases) trước mỗi bản phát hành (Release).
 
----
-
-## 5. Ước Lượng Lịch Trình & Chi Phí Theo Chức Năng (Agile Schedule & Cost Estimation)
-
-> **Cơ sở phương pháp luận Agile:**
-> - **Phân rã công việc (User stories to Tasks):** Các User Stories được nhóm phát triển chia nhỏ thành các nhiệm vụ triển khai (Implementation Tasks). Các Tasks này là cơ sở để ước lượng lịch trình và chi phí.
-> - **Kế hoạch theo nhịp (Sprint & Velocity):** Mỗi **Sprint** kéo dài 2 tuần. **Velocity** là ước lượng nỗ lực (Story Points / Giờ công) mà nhóm hoàn thành trong 1 Sprint.
-> - **Định giá theo nỗ lực (Effort-based Costing):** Chi phí trong dự án Agile được tính toán dựa trên thời gian và nỗ lực thực tế của lập trình viên (Developer time) dành cho từng chức năng.
-
-### 5.1. Giả định thông số dự án (Project Parameters)
-* **Quy mô nhóm (Scrum/XP Team):** 2 Developers (áp dụng *Pair Programming*) + 1 Product Owner / Tester bán thời gian.
-* **Độ dài mỗi Sprint (Iteration):** 2 tuần/Sprint (Tổng dự án gồm **3 Sprints = 6 tuần**).
-* **Quy ước quy đổi nỗ lực (Effort):** `1 Story Point (SP) = 4 giờ làm việc (Man-hours)`.
-* **Đơn giá nhân sự trung bình (Rate):** `150.000 VNĐ / giờ` (tương đương `~600.000 VNĐ / Story Point`).
-
-### 5.2. Bảng ước lượng chi phí theo từng User Story & Chức năng (Functional Cost Breakdown)
-
-| Sprint | Mã US | Tên Chức Năng / User Story | Các Tasks Kỹ Thuật Chính | Độ phức tạp (Story Points) | Thời gian (Giờ công) | Chi phí nhân công (VNĐ) |
-| :---: | :---: | :--- | :--- | :---: | :---: | ---: |
-| **Sprint 1**<br>*(Tuần 1-2)* | **US-01** | Nhận diện & Vẽ khung xương 33 điểm khớp thời gian thực | Task 1.1, Task 1.2, Task 1.3 (`core/pose_detector.py`) | 5 SP | 20 giờ | 3.000.000 ₫ |
-| **Sprint 1**<br>*(Tuần 1-2)* | **US-02** | Tự động chọn bên cơ thể rõ nhất & Lọc nhiễu góc đo (EMA) | Task 2.1, Task 2.2, Task 2.3 (`core/pose_detector.py`, `core/utils.py`) | 8 SP | 32 giờ | 4.800.000 ₫ |
-| **Sprint 2**<br>*(Tuần 3-4)* | **US-03** | Theo dõi, đếm Rep & bắt lỗi cong lưng bài **Push-up** | Task 3.1, Task 3.2, Task 3.3 (`exercises/pushup.py`) | 5 SP | 20 giờ | 3.000.000 ₫ |
-| **Sprint 2**<br>*(Tuần 3-4)* | **US-04** | Theo dõi, đếm Rep & bắt lỗi gập lưng bài **Squat** | Task 4.1, Task 4.2, Task 4.3 (`exercises/squat.py`) | 5 SP | 20 giờ | 3.000.000 ₫ |
-| **Sprint 2**<br>*(Tuần 3-4)* | **US-05** | Bấm giờ tự động & bắt lỗi tư thế bài **Plank** | Task 5.1, Task 5.2, Task 5.3 (`exercises/plank.py`) | 3 SP | 12 giờ | 1.800.000 ₫ |
-| **Sprint 3**<br>*(Tuần 5-6)* | **US-06** | Thiết kế giao diện **HUD Dashboard** mờ & Thanh tiến trình | Task 6.1, Task 6.2, Task 6.3 (`ui/hud.py`) | 5 SP | 20 giờ | 3.000.000 ₫ |
-| **Sprint 3**<br>*(Tuần 5-6)* | **US-07** | Kiến trúc kế thừa `BaseExercise`, Phím tắt & Tích hợp hệ thống | Task 7.1, Task 7.2, Task 7.3 (`exercises/base_exercise.py`, `app.py`) | 5 SP | 20 giờ | 3.000.000 ₫ |
-| **Tổng** | **7 US** | **Toàn bộ chức năng phần mềm (21 Tasks)** | **4 Modules (`core`, `exercises`, `ui`, `app`)** | **36 SP** | **144 giờ** | **21.600.000 ₫** |
-
-### 5.3. Bảng tổng hợp ngân sách toàn dự án (Total Project Budget)
-
-Ngoài chi phí lập trình trực tiếp cho các chức năng (User Stories), dự án Agile/XP cần ngân sách cho hoạt động **Kiểm thử tự động (TDD/Unit Test)**, **Tái cấu trúc mã nguồn (Refactoring)** và **Hạ tầng phần cứng**:
-
-| Hạng mục chi phí | Mô tả chi tiết | Thời lượng / Số lượng | Thành tiền (VNĐ) | Tỷ trọng |
-| :--- | :--- | :---: | ---: | :---: |
-| **1. Chi phí phát triển chức năng (Development)** | Triển khai 7 User Stories (21 Tasks) qua 3 Sprints | 144 giờ (36 SP) | 21.600.000 ₫ | 75.0% |
-| **2. Kiểm thử & Tái cấu trúc (Testing & Refactoring)** | Viết Unit Tests (`exercise_test.py`, `pose_test.py`), Acceptance Tests và Refactoring định kỳ theo chuẩn XP | 28 giờ (7 SP) | 4.200.000 ₫ | 14.6% |
-| **3. Quản lý dự án Agile (Scrum Ceremonies)** | Tổ chức Sprint Planning, Daily Scrum, Sprint Review & Retrospective | 12 giờ (3 SP) | 1.800.000 ₫ | 6.2% |
-| **4. Chi phí phần cứng & Thư viện (Infrastructure)** | - Thư viện mã nguồn mở (`OpenCV`, `MediaPipe`, `NumPy`): **Miễn phí (0 ₫)**<br>- Trang bị Webcam HD 720p/1080p góc rộng để kiểm thử thực tế | 1 thiết bị | 1.200.000 ₫ | 4.2% |
-| **TỔNG CỘNG NGÂN SÁCH DỰ ÁN** | **Trọn gói 3 Sprints (6 tuần) - Bàn giao sản phẩm hoàn chỉnh** | **184 giờ + Thiết bị** | **28.800.000 ₫** | **100%** |
-
-> [!TIP]
-> **Nhận xét theo góc độ Quản lý dự án Agile:**
-> - **Tốc độ nhóm (Team Velocity):** Trung bình đạt **12 Story Points / Sprint** (tương đương ~48 giờ lập trình/Sprint).
-> - **Phát hành nhỏ (Small Releases):** Chỉ sau **Sprint 1 + Sprint 2** (tốn khoảng **15.600.000 ₫**), khách hàng đã có ngay bản MVP (*Minimum Viable Product*) đếm chuẩn cả 3 bài tập Push-up, Squat, Plank trước khi đầu tư thêm **6.000.000 ₫** ở Sprint 3 để hoàn thiện giao diện HUD chuyên nghiệp.
-
 
