@@ -10,7 +10,7 @@ class HUDRenderer:
     def __init__(self, alpha=0.65):
         self.alpha = alpha
 
-    def draw(self, frame, exercise, fps=0):
+    def draw(self, frame, exercise, fps=0, is_muted=False):
         h, w, _ = frame.shape
         
         # 1. Vẽ thanh tiến trình (Bên phải)
@@ -18,7 +18,7 @@ class HUDRenderer:
 
         # 2. Tạo lớp phủ mờ (Overlay)
         overlay = frame.copy()
-        box_w, box_h = 360, 52
+        box_w, box_h = 390, 52
         x1, y1 = 12, 10
         x2, y2 = x1 + box_w, y1 + box_h
 
@@ -36,8 +36,10 @@ class HUDRenderer:
         cv2.line(frame, (x1 + 115, y1 + 6), (x1 + 115, y2 - 6), (70, 70, 70), 1)
         cv2.line(frame, (x1 + 215, y1 + 6), (x1 + 215, y2 - 6), (70, 70, 70), 1)
 
-        # Cột 1: Tên bài tập & FPS
-        cv2.putText(frame, f'EXERCISE (FPS: {int(fps)})', (x1 + 10, y1 + 16),
+        # Cột 1: Tên bài tập & FPS + Sound state
+        sound_text = "OFF" if is_muted else "ON"
+        sound_color = (100, 100, 255) if is_muted else (0, 255, 120)
+        cv2.putText(frame, f'EXERCISE (FPS:{int(fps)})', (x1 + 10, y1 + 16),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.38, (180, 180, 180), 1, cv2.LINE_AA)
         cv2.putText(frame, exercise.name, (x1 + 10, y1 + 40),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2, cv2.LINE_AA)
@@ -54,9 +56,9 @@ class HUDRenderer:
             cv2.putText(frame, str(exercise.counter), (x1 + 140, y1 + 42),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.85, (0, 255, 0), 2, cv2.LINE_AA)
 
-        # Cột 3: Phản hồi Form
-        cv2.putText(frame, 'FEEDBACK', (x1 + 225, y1 + 16),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.38, (180, 180, 180), 1, cv2.LINE_AA)
+        # Cột 3: Phản hồi Form + Icon Sound
+        cv2.putText(frame, f'FEEDBACK [VOICE:{sound_text}]', (x1 + 225, y1 + 16),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.35, sound_color, 1, cv2.LINE_AA)
         
         status_color = (0, 0, 255) if exercise.feedback_status == "warning" else (
                        (0, 255, 255) if exercise.feedback_status == "info" else (0, 255, 0))
@@ -64,8 +66,8 @@ class HUDRenderer:
                     cv2.FONT_HERSHEY_SIMPLEX, 0.42, status_color, 1, cv2.LINE_AA)
 
         # 4. Hướng dẫn phím bấm ở đáy màn hình
-        cv2.putText(frame, "[1]: Push-up  |  [2]: Squat  |  [3]: Plank  |  [R]: Reset  |  [Q]: Thoat",
-                    (15, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (200, 200, 200), 1, cv2.LINE_AA)
+        cv2.putText(frame, "[1]: Push-up | [2]: Squat | [3]: Plank | [M]: Voice ON/OFF | [R]: Reset | [Q]: Thoat",
+                    (15, h - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.38, (200, 200, 200), 1, cv2.LINE_AA)
 
     def _draw_progress_bar(self, frame, w, progress_pct, bar_y):
         # Khung viền ngoài
