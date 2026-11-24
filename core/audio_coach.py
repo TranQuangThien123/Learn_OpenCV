@@ -1,7 +1,11 @@
 import threading
 import queue
 import time
-import winsound
+
+try:
+    import winsound
+except ImportError:
+    winsound = None
 
 class AudioCoach:
     """
@@ -47,7 +51,7 @@ class AudioCoach:
                 continue
 
             try:
-                if task_type == "BEEP":
+                if task_type == "BEEP" and winsound:
                     freq, duration = payload
                     winsound.Beep(freq, duration)
 
@@ -59,7 +63,8 @@ class AudioCoach:
                 elif task_type == "REP" and engine:
                     rep_number = payload
                     # Beep âm cao trước rồi đọc số rep
-                    winsound.Beep(1200, 100)
+                    if winsound:
+                        winsound.Beep(1200, 100)
                     engine.say(str(rep_number))
                     engine.runAndWait()
 

@@ -5,8 +5,8 @@ import customtkinter as ctk
 from PIL import Image, ImageTk
 
 from core.pose_detector import PoseDetector
-from core.audio_coach import AudioCoach
-from exercises import PushUpTracker, SquatTracker, PlankTracker
+from core.history_db import WorkoutHistoryDB
+from core.workout_controller import WorkoutController
 
 # Cấu hình giao diện tối (Dark Mode)
 ctk.set_appearance_mode("Dark")
@@ -17,7 +17,7 @@ class ModernFitnessGUI(ctk.CTk):
     Giao diện Desktop hiện đại chuẩn Gym Dashboard tối ưu hiệu năng cao:
     - Đa luồng (Multi-threading) độc lập giữa xử lý Camera/AI và hiển thị UI.
     - Tiết kiệm CPU, không gây lag máy tính.
-    - Điều khiển dễ dàng bằng chuột, theo dõi mục tiêu và tính toán Calo.
+    - Điều khiển dễ dàng bằng chuột và theo dõi mục tiêu tập luyện.
     """
     def __init__(self):
         super().__init__()
@@ -28,26 +28,17 @@ class ModernFitnessGUI(ctk.CTk):
 
         # 1. Khởi tạo các module lõi
         self.detector = PoseDetector(min_detection_confidence=0.5, min_tracking_confidence=0.5)
-        self.coach = AudioCoach()
+        self.history_db = WorkoutHistoryDB()
+        self.controller = WorkoutController(history_db=self.history_db)
+        self.coach = self.controller.coach
+        self.history_window = None
 
-        self.exercises = {
-            "Push-up": PushUpTracker(),
-            "Squat": SquatTracker(),
-            "Plank": PlankTracker()
-        }
-        self.current_exercise_name = "Push-up"
-        self.current_exercise = self.exercises[self.current_exercise_name]
-
-        # Biến trạng thái
+        # Biến trạng thái & đồng bộ đa luồng
         self.is_running = True
         self.is_paused = False
         self.target_reps = 15
-        self.user_weight_kg = 65.0
-        self.total_calories = 0.0
-        self.active_workout_time = 0.0
-        self.last_rep_counter = 0
-        self.last_plank_second_announced = 0
         self.shared_frame = None
+        self._frame_lock = threading.Lock()
 
         # 2. Xây dựng Layout Giao diện
         self._build_ui()
@@ -103,14 +94,6 @@ class ModernFitnessGUI(ctk.CTk):
         self.target_val_label = ctk.CTkLabel(self.sidebar, text=f"Mục tiêu: {self.target_reps} reps", font=ctk.CTkFont(size=13))
         self.target_val_label.pack(padx=20, pady=(0, 15))
 
-        # Cài đặt Cân nặng để tính Calo
-        self.weight_label = ctk.CTkLabel(self.sidebar, text="CÂN NẶNG (KG)", font=ctk.CTkFont(size=12, weight="bold"), text_color="#A0A0A0")
-        self.weight_label.pack(anchor="w", padx=20, pady=(5, 5))
-
-        self.weight_entry = ctk.CTkEntry(self.sidebar, placeholder_text="65", height=32)
-        self.weight_entry.insert(0, "65")
-        self.weight_entry.pack(fill="x", padx=20, pady=(0, 15))
-
         # Bật/tắt Voice Coach
         self.voice_switch = ctk.CTkSwitch(self.sidebar, text="Trợ lý giọng nói (Voice Coach)", command=self._on_toggle_voice)
         self.voice_switch.select()
@@ -122,6 +105,9 @@ class ModernFitnessGUI(ctk.CTk):
 
         self.btn_reset = ctk.CTkButton(self.sidebar, text="🔄 RESET BỘ ĐẾM", command=self._reset_current_counter, height=38, fg_color="#34495E", hover_color="#2C3E50")
         self.btn_reset.pack(fill="x", padx=20, pady=(0, 10))
+
+        self.btn_history = ctk.CTkButton(self.sidebar, text="📊 LỊCH SỬ & THỐNG KÊ", command=self._open_history_window, height=38, fg_color="#1F6AA5", hover_color="#144870")
+        self.btn_history.pack(fill="x", padx=20, pady=(0, 10))
 
         # ================= MAIN WORKSPACE (BÊN PHẢI) =================
         self.main_frame = ctk.CTkFrame(self, corner_radius=0, fg_color="transparent")
@@ -146,7 +132,7 @@ class ModernFitnessGUI(ctk.CTk):
         # 3. Dashboard Thống kê thời gian thực (Real-time Stats Card)
         self.dashboard_frame = ctk.CTkFrame(self.main_frame, height=120, corner_radius=12, fg_color="#202020")
         self.dashboard_frame.grid(row=2, column=0, sticky="ew", padx=0, pady=0)
-        self.dashboard_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
+        self.dashboard_frame.grid_columnconfigure((0, 1, 2), weight=1)
 
         # Card 1: Số Reps / Time
         self.card1 = ctk.CTkFrame(self.dashboard_frame, fg_color="transparent")
@@ -164,39 +150,26 @@ class ModernFitnessGUI(ctk.CTk):
         self.c2_value = ctk.CTkLabel(self.card2, text="0%", font=ctk.CTkFont(size=36, weight="bold"), text_color="#00E5FF")
         self.c2_value.pack()
 
-        # Card 3: Calo tiêu thụ
-        self.card3 = ctk.CTkFrame(self.dashboard_frame, fg_color="transparent")
-        self.card3.grid(row=0, column=2, padx=10, pady=10)
-        self.c3_title = ctk.CTkLabel(self.card3, text="CALO TIÊU THỤ", font=ctk.CTkFont(size=11, weight="bold"), text_color="#A0A0A0")
-        self.c3_title.pack()
-        self.c3_value = ctk.CTkLabel(self.card3, text="0.0 kcal", font=ctk.CTkFont(size=30, weight="bold"), text_color="#FFB300")
-        self.c3_value.pack()
-
-        # Card 4: Nhắc nhở Form (Feedback)
+        # Card 3: Nhắc nhở Form (Feedback)
         self.card4 = ctk.CTkFrame(self.dashboard_frame, fg_color="#2B2B2B", corner_radius=8)
-        self.card4.grid(row=0, column=3, padx=10, pady=10, sticky="nsew")
+        self.card4.grid(row=0, column=2, padx=10, pady=10, sticky="nsew")
         self.c4_title = ctk.CTkLabel(self.card4, text="TRỢ LÝ FORM", font=ctk.CTkFont(size=11, weight="bold"), text_color="#A0A0A0")
         self.c4_title.pack(pady=(5, 0))
         self.c4_value = ctk.CTkLabel(self.card4, text="SẴN SÀNG", font=ctk.CTkFont(size=15, weight="bold"), text_color="#00FF7F")
         self.c4_value.pack(pady=(5, 5))
 
+    @property
+    def current_exercise(self):
+        return self.controller.current_exercise
+
+    @property
+    def current_exercise_name(self):
+        return self.controller.current_name
+
     # ================= LOGIC ĐA LUỒNG XỬ LÝ VIDEO & AI =================
     def _camera_worker(self):
-        """Luồng chạy ngầm: Đọc camera, phát hiện tư thế, đếm rep và tính calo."""
+        """Luồng chạy ngầm: Đọc camera, phát hiện tư thế và đếm rep."""
         last_time = time.time()
-        warning_voice_map = {
-            "HAY NAM XUONG!": "Please lie down",
-            "HAY DUNG THANG!": "Please stand up",
-            "CONG LUNG!": "Straighten your back",
-            "SAI FORM LUNG": "Straighten your back",
-            "LUNG HOI CONG": "Keep your back straight",
-            "CO CHAN, CHUA SQUAT!": "Squat down",
-            "QUA NHANH!": "Slow down",
-            "SAI FORM!": "Fix your form"
-        }
-
-        # Hệ số MET ước tính
-        met_map = {"Push-up": 8.0, "Squat": 5.0, "Plank": 3.5}
 
         while self.is_running:
             if not self.cap.isOpened():
@@ -213,42 +186,16 @@ class ModernFitnessGUI(ctk.CTk):
             last_time = current_time
 
             if not self.is_paused:
-                self.active_workout_time += dt
-
-                # Tính calo dựa trên METs: Calo/giây = (MET * 3.5 * weight) / (200 * 60)
-                try:
-                    weight = float(self.weight_entry.get())
-                except:
-                    weight = 65.0
-                met = met_map.get(self.current_exercise_name, 5.0)
-                self.total_calories += (met * 3.5 * weight / (200.0 * 60.0)) * dt
-
                 # Chạy Pose Detector
                 results = self.detector.find_pose(frame, draw=True)
                 body_data = self.detector.extract_body_joints(results, frame.shape)
 
-                # Cập nhật logic bài tập
-                self.current_exercise.update(body_data, frame, dt)
+                # Cập nhật logic bài tập & Audio Coach qua WorkoutController
+                self.controller.process_step(body_data, frame, dt)
 
-                # Xử lý âm thanh Audio Coach
-                if self.current_exercise_name != "Plank":
-                    if self.current_exercise.counter > self.last_rep_counter:
-                        self.coach.play_rep(self.current_exercise.counter)
-                        self.last_rep_counter = self.current_exercise.counter
-                else:
-                    sec = int(self.current_exercise.counter)
-                    if sec > 0 and sec % 5 == 0 and sec != self.last_plank_second_announced:
-                        self.coach.speak(f"{sec} seconds")
-                        self.last_plank_second_announced = sec
-
-                # Cảnh báo form
-                if self.current_exercise.feedback_status == "warning":
-                    msg = warning_voice_map.get(self.current_exercise.feedback)
-                    if msg:
-                        self.coach.speak(msg)
-
-            # Đẩy frame vào biến chia sẻ cho Main Thread vẽ
-            self.shared_frame = frame
+            # Đẩy frame vào biến chia sẻ có khóa (Thread-safe) cho Main Thread vẽ
+            with self._frame_lock:
+                self.shared_frame = frame.copy()
             time.sleep(0.015)  # Giới hạn ~60 FPS tối đa để CPU nghỉ ngơi
 
     def _update_gui(self):
@@ -256,13 +203,18 @@ class ModernFitnessGUI(ctk.CTk):
         if not self.is_running:
             return
 
-        # 1. Cập nhật khung hình camera
-        if self.shared_frame is not None:
+        # 1. Cập nhật khung hình camera (Thread-safe)
+        frame_to_render = None
+        with self._frame_lock:
+            if self.shared_frame is not None:
+                frame_to_render = self.shared_frame.copy()
+
+        if frame_to_render is not None:
             # Lấy kích thước hiển thị hiện tại của container
             vw = max(400, self.video_container.winfo_width())
             vh = max(300, self.video_container.winfo_height())
 
-            frame_rgb = cv2.cvtColor(self.shared_frame, cv2.COLOR_BGR2RGB)
+            frame_rgb = cv2.cvtColor(frame_to_render, cv2.COLOR_BGR2RGB)
             # Resize mượt mà phù hợp với khung
             h, w, _ = frame_rgb.shape
             scale = min(vw / w, vh / h)
@@ -287,9 +239,6 @@ class ModernFitnessGUI(ctk.CTk):
         self.c2_value.configure(text=f"{int(pct)}%")
         self.progress_bar.set(pct / 100.0)
 
-        # Cập nhật calo
-        self.c3_value.configure(text=f"{self.total_calories:.1f} kcal")
-
         # Cập nhật Feedback
         fb_text = self.current_exercise.feedback
         self.c4_value.configure(text=fb_text)
@@ -308,12 +257,10 @@ class ModernFitnessGUI(ctk.CTk):
 
     # ================= CÁC SỰ KIỆN NÚT BẤM =================
     def _on_exercise_change(self, choice):
-        self.current_exercise_name = choice
-        self.current_exercise = self.exercises[choice]
-        self.current_exercise.reset()
-        self.last_rep_counter = 0
-        self.last_plank_second_announced = 0
-        self.coach.speak(f"{choice} mode", force=True)
+        self.controller.save_current_session(target=self.target_reps)
+        self.controller.switch_exercise(choice, announce=True)
+        unit = "giây" if choice == "Plank" else "reps"
+        self.target_val_label.configure(text=f"Mục tiêu: {self.target_reps} {unit}")
 
     def _on_target_slider_change(self, val):
         self.target_reps = int(val)
@@ -336,20 +283,138 @@ class ModernFitnessGUI(ctk.CTk):
             self.coach.speak("Resume", force=True)
 
     def _reset_current_counter(self):
-        self.current_exercise.reset()
-        self.last_rep_counter = 0
-        self.last_plank_second_announced = 0
-        self.total_calories = 0.0
-        self.coach.speak("Reset", force=True)
+        self.controller.save_current_session(target=self.target_reps)
+        self.controller.reset_current(announce=True)
+
+    def _open_history_window(self):
+        if self.history_window is not None and self.history_window.winfo_exists():
+            self.history_window.refresh()
+            self.history_window.focus()
+            return
+        self.history_window = HistoryWindow(self, self.history_db)
 
     def _on_closing(self):
         self.is_running = False
+        self.controller.save_current_session(target=self.target_reps)
         self.coach.speak("Workout finished", force=True)
-        time.sleep(0.3)
+        if self.camera_thread.is_alive():
+            self.camera_thread.join(timeout=1.5)
+        time.sleep(0.2)
         if self.cap.isOpened():
             self.cap.release()
         self.detector.close()
         self.destroy()
+
+
+class HistoryWindow(ctk.CTkToplevel):
+    """Cửa sổ hiển thị thống kê tổng hợp và lịch sử các buổi tập từ SQLite."""
+
+    def __init__(self, parent, history_db):
+        super().__init__(parent)
+        self.history_db = history_db
+        self.title("Lịch sử & Thống kê tập luyện")
+        self.geometry("760x520")
+        self.minsize(640, 420)
+
+        self._build_ui()
+        self.refresh()
+
+    def _build_ui(self):
+        self.grid_columnconfigure(0, weight=1)
+        self.grid_rowconfigure(2, weight=1)
+
+        # Header + nút hành động
+        header = ctk.CTkFrame(self, fg_color="transparent")
+        header.grid(row=0, column=0, sticky="ew", padx=16, pady=(16, 8))
+        header.grid_columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(
+            header,
+            text="📊 THỐNG KÊ & LỊCH SỬ TẬP LUYỆN",
+            font=ctk.CTkFont(size=18, weight="bold"),
+        ).grid(row=0, column=0, sticky="w")
+
+        btn_group = ctk.CTkFrame(header, fg_color="transparent")
+        btn_group.grid(row=0, column=1, sticky="e")
+        ctk.CTkButton(btn_group, text="Làm mới", width=90, command=self.refresh).pack(side="left", padx=(0, 8))
+        ctk.CTkButton(
+            btn_group,
+            text="Xóa lịch sử",
+            width=100,
+            fg_color="#C0392B",
+            hover_color="#962D22",
+            command=self._clear_history,
+        ).pack(side="left")
+
+        # Thẻ thống kê tổng hợp
+        self.summary_frame = ctk.CTkFrame(self, corner_radius=10, fg_color="#202020")
+        self.summary_frame.grid(row=1, column=0, sticky="ew", padx=16, pady=(0, 12))
+        self.summary_frame.grid_columnconfigure((0, 1, 2, 3), weight=1)
+
+        self.stat_labels = {}
+        cards = [
+            ("sessions", "TỔNG BUỔI TẬP", "#00E5FF"),
+            ("reps", "TỔNG REPS", "#00FF7F"),
+            ("plank", "TỔNG PLANK", "#F39C12"),
+            ("best", "KỶ LỤC CAO NHẤT", "#BB86FC"),
+        ]
+        for idx, (key, title, color) in enumerate(cards):
+            card = ctk.CTkFrame(self.summary_frame, fg_color="transparent")
+            card.grid(row=0, column=idx, padx=10, pady=10)
+            ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=11, weight="bold"), text_color="#A0A0A0").pack()
+            val_lbl = ctk.CTkLabel(card, text="0", font=ctk.CTkFont(size=18, weight="bold"), text_color=color)
+            val_lbl.pack()
+            self.stat_labels[key] = val_lbl
+
+        # Danh sách các buổi tập gần đây
+        self.list_frame = ctk.CTkScrollableFrame(self, corner_radius=10, label_text="Các buổi tập gần nhất")
+        self.list_frame.grid(row=2, column=0, sticky="nsew", padx=16, pady=(0, 16))
+        self.list_frame.grid_columnconfigure(0, weight=1)
+
+    def refresh(self):
+        stats = self.history_db.get_summary_stats()
+        self.stat_labels["sessions"].configure(text=str(stats["total_sessions"]))
+        self.stat_labels["reps"].configure(text=str(stats["total_reps"]))
+        self.stat_labels["plank"].configure(text=f"{stats['total_plank_sec']:.1f}s")
+
+        by_ex = stats["by_exercise"]
+        best_parts = []
+        for name in ("Push-up", "Squat", "Plank"):
+            if name in by_ex:
+                info = by_ex[name]
+                val = f"{info['best_score']:.1f}s" if info["unit"] == "s" else str(int(info["best_score"]))
+                best_parts.append(f"{name[0]}:{val}")
+        self.stat_labels["best"].configure(text=" | ".join(best_parts) if best_parts else "-")
+
+        for child in self.list_frame.winfo_children():
+            child.destroy()
+
+        sessions = self.history_db.get_recent_sessions(limit=30)
+        if not sessions:
+            ctk.CTkLabel(
+                self.list_frame,
+                text="Chưa có dữ liệu buổi tập nào. Hãy hoàn thành bài tập rồi Reset hoặc Đổi bài để lưu!",
+                text_color="#A0A0A0",
+            ).pack(pady=24)
+            return
+
+        for s in sessions:
+            row = ctk.CTkFrame(self.list_frame, corner_radius=8, fg_color="#252525")
+            row.pack(fill="x", padx=4, pady=4)
+
+            score_str = f"{s['score']:.1f}s" if s["unit"] == "s" else f"{int(s['score'])} reps"
+            target_str = f" / Mục tiêu: {int(s['target'])}" if s["target"] is not None else ""
+            time_str = s["created_at"].replace("T", " ")
+
+            text = (
+                f"[{time_str}]  {s['exercise_name']}  —  {score_str}{target_str}  "
+                f"(Thời lượng: {s['duration_sec']:.0f}s | Cảnh báo form: {s['warning_count']})"
+            )
+            ctk.CTkLabel(row, text=text, anchor="w", font=ctk.CTkFont(size=13)).pack(fill="x", padx=12, pady=8)
+
+    def _clear_history(self):
+        self.history_db.clear_history()
+        self.refresh()
 
 if __name__ == "__main__":
     app = ModernFitnessGUI()
