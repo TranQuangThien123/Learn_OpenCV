@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 import numpy as np
@@ -47,6 +49,18 @@ class TestWebApp(unittest.TestCase):
         index = self.client.get("/")
         self.assertEqual(index.status_code, 200)
         self.assertIn("AI FITNESS PRO", index.text)
+
+    def test_imports_cleanly_without_desktop_packages(self):
+        code = (
+            "import sys; "
+            "sys.modules['mediapipe'] = None; "
+            "sys.modules['pyttsx3'] = None; "
+            "sys.modules['customtkinter'] = None; "
+            "import web_app; "
+            "assert web_app.app is not None"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
 
     def test_extract_body_joints_selects_higher_visibility_side(self):
         landmarks = [{"x": 0.5, "y": 0.5, "visibility": 0.1} for _ in range(33)]
