@@ -616,6 +616,37 @@ body {
   font-weight: 800;
 }
 
+.search-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-input,
+.filter-select {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: var(--text-main);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.search-input:focus,
+.filter-select:focus {
+  border-color: var(--accent-cyan);
+}
+
+.search-meta {
+  font-size: 12px;
+  color: var(--accent-green);
+  font-weight: 600;
+  margin-top: -6px;
+}
+
 .session-list {
   overflow-y: auto;
   display: flex;
@@ -686,5 +717,9 @@ body {
 
   .summary-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .search-toolbar {
+    grid-template-columns: 1fr;
   }
 }

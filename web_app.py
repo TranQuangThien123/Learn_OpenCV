@@ -228,10 +228,24 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
         return {"status": "ok", "service": "AI Fitness Multi-Tracker Web"}
 
     @app.get("/api/history")
-    async def get_history(limit: int = Query(default=30, ge=1, le=200)):
+    async def get_history(
+        limit: int = Query(default=30, ge=1, le=200),
+        exercise: Optional[str] = Query(default=None, description="Lọc theo Push-up, Squat hoặc Plank"),
+        q: Optional[str] = Query(default=None, description="Từ khóa tìm kiếm (ngày, bài tập, điểm số)"),
+    ):
+        t0 = time.perf_counter()
+        summary = history_db.get_summary_stats()
+        sessions = history_db.get_recent_sessions(
+            limit=limit,
+            exercise_name=exercise,
+            keyword=q,
+        )
+        elapsed_sec = round(time.perf_counter() - t0, 5)
         return {
-            "summary": history_db.get_summary_stats(),
-            "sessions": history_db.get_recent_sessions(limit=limit),
+            "summary": summary,
+            "sessions": sessions,
+            "count": len(sessions),
+            "elapsed_sec": elapsed_sec,
         }
 
     @app.delete("/api/history")

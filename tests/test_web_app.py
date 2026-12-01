@@ -2,6 +2,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import numpy as np
 from fastapi.testclient import TestClient
@@ -121,6 +122,40 @@ class TestWebApp(unittest.TestCase):
         del_res = self.client.delete("/api/history")
         self.assertEqual(del_res.status_code, 200)
         self.assertEqual(del_res.json()["deleted"], 1)
+
+    def test_sla_speed_and_history_search_endpoint(self):
+        db = self.app.state.history_db
+        db.save_session("Push-up", 18, "reps", created_at="2026-12-01T19:00:00")
+        db.save_session("Squat", 25, "reps", created_at="2026-12-01T20:00:00")
+        db.save_session("Plank", 50.0, "s", created_at="2026-12-02T07:00:00")
+
+        # 1. Page load <= 3s
+        t0 = time.perf_counter()
+        page_res = self.client.get("/")
+        page_sec = time.perf_counter() - t0
+        self.assertEqual(page_res.status_code, 200)
+        self.assertLess(page_sec, 3.0)
+
+        # 2. User request acknowledgement via WebSocket <= 3s
+        with self.client.websocket_connect("/ws/workout") as ws:
+            ws.receive_json()
+            t1 = time.perf_counter()
+            ws.send_json({"action": "set_target", "target": 25})
+            ack = ws.receive_json()
+            ack_sec = time.perf_counter() - t1
+            self.assertEqual(ack["target"], 25)
+            self.assertLess(ack_sec, 3.0)
+
+        # 3. Search query response <= 10s
+        t2 = time.perf_counter()
+        search_res = self.client.get("/api/history", params={"exercise": "Squat", "q": "2026-12-01"})
+        search_sec = time.perf_counter() - t2
+        self.assertEqual(search_res.status_code, 200)
+        body = search_res.json()
+        self.assertEqual(body["count"], 1)
+        self.assertEqual(body["sessions"][0]["exercise_name"], "Squat")
+        self.assertLess(body["elapsed_sec"], 10.0)
+        self.assertLess(search_sec, 10.0)
 
 
 if __name__ == "__main__":

@@ -62,6 +62,22 @@ class TestWorkoutHistoryDB(unittest.TestCase):
         self.assertEqual(deleted, 4)
         self.assertEqual(self.db.get_summary_stats()["total_sessions"], 0)
 
+    def test_search_by_exercise_and_keyword(self):
+        self.db.save_session("Push-up", 15, "reps", created_at="2026-12-01T09:00:00")
+        self.db.save_session("Squat", 20, "reps", created_at="2026-12-01T10:30:00")
+        self.db.save_session("Plank", 45.0, "s", created_at="2026-12-02T08:15:00")
+
+        by_ex = self.db.get_recent_sessions(exercise_name="Squat")
+        self.assertEqual(len(by_ex), 1)
+        self.assertEqual(by_ex[0]["exercise_name"], "Squat")
+
+        by_date = self.db.get_recent_sessions(keyword="2026-12-01")
+        self.assertEqual(len(by_date), 2)
+
+        combined = self.db.get_recent_sessions(exercise_name="Push-up", keyword="2026-12-01")
+        self.assertEqual(len(combined), 1)
+        self.assertEqual(combined[0]["score"], 15)
+
 
 if __name__ == "__main__":
     unittest.main()

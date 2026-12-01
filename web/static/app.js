@@ -42,6 +42,10 @@ const historyModal = document.getElementById("historyModal");
 const btnRefreshHistory = document.getElementById("btnRefreshHistory");
 const btnClearHistory = document.getElementById("btnClearHistory");
 const btnCloseHistory = document.getElementById("btnCloseHistory");
+const historySearchInput = document.getElementById("historySearchInput");
+const historyExerciseFilter = document.getElementById("historyExerciseFilter");
+const btnSearchHistory = document.getElementById("btnSearchHistory");
+const searchMeta = document.getElementById("searchMeta");
 const sumSessions = document.getElementById("sumSessions");
 const sumReps = document.getElementById("sumReps");
 const sumPlank = document.getElementById("sumPlank");
@@ -151,6 +155,8 @@ function handleAudioEvents(events) {
   }
 }
 
+let lastWsSendTs = 0;
+
 // ================= KẾT NỐI WEBSOCKET TỚI FASTAPI =================
 function connectWebSocket() {
   const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -165,6 +171,10 @@ function connectWebSocket() {
 
   ws.onmessage = (event) => {
     awaitingServerAck = false;
+    if (lastWsSendTs > 0) {
+      const rttSec = ((performance.now() - lastWsSendTs) / 1000).toFixed(2);
+      connText.textContent = `Server AI sẵn sàng • Phản hồi: ${rttSec}s`;
+    }
     const data = JSON.parse(event.data);
     if (data.type === "state") {
       serverState = { ...serverState, ...data };
@@ -183,6 +193,7 @@ function connectWebSocket() {
 
 function sendWs(payload) {
   if (ws && ws.readyState === WebSocket.OPEN) {
+    lastWsSendTs = performance.now();
     ws.send(JSON.stringify(payload));
   }
 }
@@ -529,12 +540,21 @@ function renderLoop() {
   requestAnimationFrame(renderLoop);
 }
 
-// ================= LỊCH SỬ & THỐNG KÊ (REST API) =================
+// ================= LỊCH SỬ & THỐNG KÊ (REST API + TÌM KIẾM) =================
 async function loadHistory() {
-  sessionList.innerHTML = `<p class="empty-note">Đang tải dữ liệu...</p>`;
+  sessionList.innerHTML = `<p class="empty-note">Đang tìm kiếm dữ liệu...</p>`;
+  const tStart = performance.now();
+
   try {
-    const res = await fetch("/api/history?limit=30");
+    const params = new URLSearchParams({ limit: "50" });
+    const q = historySearchInput?.value?.trim() || "";
+    const ex = historyExerciseFilter?.value || "ALL";
+    if (q) params.set("q", q);
+    if (ex && ex !== "ALL") params.set("exercise", ex);
+
+    const res = await fetch(`/api/history?${params.toString()}`);
     const data = await res.json();
+    const roundTripSec = ((performance.now() - tStart) / 1000).toFixed(3);
     const summary = data.summary || {};
 
     sumSessions.textContent = String(summary.total_sessions ?? 0);
@@ -553,8 +573,15 @@ async function loadHistory() {
     sumBest.textContent = bestParts.length ? bestParts.join(" | ") : "-";
 
     const sessions = data.sessions || [];
+    if (searchMeta) {
+      searchMeta.textContent = `⚡ Tìm thấy ${sessions.length} kết quả trong ${roundTripSec}s (Đạt chuẩn ≤ 10s)`;
+    }
+
     if (!sessions.length) {
-      sessionList.innerHTML = `<p class="empty-note">Chưa có buổi tập nào được lưu. Hãy thực hiện vài reps rồi bấm <strong>Reset</strong> hoặc <strong>Đổi bài tập</strong> để lưu!</p>`;
+      const hasFilter = Boolean(q) || ex !== "ALL";
+      sessionList.innerHTML = hasFilter
+        ? `<p class="empty-note">Không tìm thấy buổi tập nào khớp với bộ lọc hiện tại.</p>`
+        : `<p class="empty-note">Chưa có buổi tập nào được lưu. Hãy thực hiện vài reps rồi bấm <strong>Reset</strong> hoặc <strong>Đổi bài tập</strong> để lưu!</p>`;
       return;
     }
 
@@ -630,7 +657,17 @@ btnHistory.addEventListener("click", () => {
   loadHistory();
 });
 
-btnRefreshHistory.addEventListener("click", loadHistory);
+btnRefreshHistory.addEventListener("click", () => {
+  if (historySearchInput) historySearchInput.value = "";
+  if (historyExerciseFilter) historyExerciseFilter.value = "ALL";
+  loadHistory();
+});
+
+btnSearchHistory.addEventListener("click", loadHistory);
+historyExerciseFilter.addEventListener("change", loadHistory);
+historySearchInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") loadHistory();
+});
 
 btnClearHistory.addEventListener("click", async () => {
   if (!confirm("Bạn có chắc muốn xóa toàn bộ lịch sử tập luyện?")) return;

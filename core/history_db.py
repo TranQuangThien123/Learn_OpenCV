@@ -54,6 +54,12 @@ class WorkoutHistoryDB:
                 ON workout_sessions(created_at DESC)
                 """
             )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_workout_sessions_exercise
+                ON workout_sessions(exercise_name)
+                """
+            )
             conn.commit()
 
     def save_session(
@@ -89,17 +95,38 @@ class WorkoutHistoryDB:
             conn.commit()
             return cursor.lastrowid
 
-    def get_recent_sessions(self, limit=30):
-        """Lấy danh sách các buổi tập gần nhất theo thứ tự mới nhất trước."""
+    def get_recent_sessions(self, limit=30, exercise_name=None, keyword=None):
+        """
+        Lấy hoặc tìm kiếm danh sách các buổi tập theo thứ tự mới nhất trước.
+        Hỗ trợ lọc theo tên bài tập (`exercise_name`) và từ khóa (`keyword`: ngày giờ, tên bài, điểm số).
+        """
+        clauses = []
+        params = []
+
+        if exercise_name and str(exercise_name).upper() != "ALL":
+            clauses.append("exercise_name = ?")
+            params.append(str(exercise_name))
+
+        if keyword and str(keyword).strip():
+            kw = f"%{str(keyword).strip().lower()}%"
+            clauses.append(
+                "(LOWER(exercise_name) LIKE ? OR LOWER(created_at) LIKE ? OR CAST(score AS TEXT) LIKE ?)"
+            )
+            params.extend([kw, kw, kw])
+
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(int(limit))
+
         with self._lock, closing(self._connect()) as conn:
             rows = conn.execute(
-                """
+                f"""
                 SELECT id, exercise_name, score, unit, target, duration_sec, warning_count, created_at
                 FROM workout_sessions
+                {where_sql}
                 ORDER BY created_at DESC, id DESC
                 LIMIT ?
                 """,
-                (int(limit),),
+                tuple(params),
             ).fetchall()
             return [dict(row) for row in rows]
 

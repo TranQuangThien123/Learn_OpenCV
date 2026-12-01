@@ -178,6 +178,24 @@
         </div>
       </div>
 
+      <!-- Thanh Tìm kiếm & Lọc lịch sử (Đáp ứng chuẩn tốc độ tìm kiếm <= 10s) -->
+      <div class="search-toolbar">
+        <input
+          type="search"
+          id="historySearchInput"
+          class="search-input"
+          placeholder="🔍 Tìm theo ngày (VD: 2026-12-01), bài tập hoặc số reps..."
+        />
+        <select id="historyExerciseFilter" class="filter-select">
+          <option value="ALL">Tất cả bài tập</option>
+          <option value="Push-up">Push-up</option>
+          <option value="Squat">Squat</option>
+          <option value="Plank">Plank</option>
+        </select>
+        <button id="btnSearchHistory" class="btn btn-primary btn-sm">Tìm kiếm</button>
+      </div>
+      <div class="search-meta" id="searchMeta">⚡ Sẵn sàng tra cứu lịch sử</div>
+
       <div class="session-list" id="sessionList">
         <p class="empty-note">Đang tải dữ liệu...</p>
       </div>
