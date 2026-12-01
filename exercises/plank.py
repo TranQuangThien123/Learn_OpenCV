@@ -12,6 +12,7 @@ class PlankTracker(BaseExercise):
     """
     def __init__(self):
         super().__init__(name="PLANK")
+        self.focus_joint = "hip"
         self.plank_time = 0.0
         self.smoother = AngleSmoother(alpha=0.35)
 
@@ -36,13 +37,16 @@ class PlankTracker(BaseExercise):
             self.feedback_status = "warning"
             self.progress_pct = 0
             self.bar_y = 360
-            cv2.putText(frame, "CANH BAO: VUI LONG NAM XUONG DE PLANK", (30, 90),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
+            self.current_angle = None
+            if frame is not None:
+                cv2.putText(frame, "CANH BAO: VUI LONG NAM XUONG DE PLANK", (30, 90),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
             return
 
         # 2. Tính toán góc
         raw_plank_angle = calculate_angle(shoulder, hip, ankle)
         plank_angle = self.smoother.update(raw_plank_angle)
+        self.current_angle = plank_angle
 
         # 3. Đánh giá Form và tính thời gian
         # Form chuẩn: Thân người thẳng từ vai đến mắt cá (155 - 180 độ)
@@ -60,8 +64,9 @@ class PlankTracker(BaseExercise):
         self.bar_y = int(np.interp(plank_angle, (140, 175), (360, 100)))
 
         # 5. Vẽ góc tại hông
-        cv2.putText(frame, f"{plank_angle} deg", (hip[0] + 15, hip[1]),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 0), 2, cv2.LINE_AA)
+        if frame is not None:
+            cv2.putText(frame, f"{plank_angle} deg", (hip[0] + 15, hip[1]),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 0), 2, cv2.LINE_AA)
 
     def reset(self):
         super().reset()

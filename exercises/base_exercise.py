@@ -13,11 +13,13 @@ class BaseExercise(ABC):
         self.feedback_status = "good"  # "good", "warning", "info"
         self.progress_pct = 0
         self.bar_y = 360
+        self.current_angle = None
+        self.focus_joint = None
 
     @abstractmethod
     def update(self, body_data, frame, dt):
         """
-        Nhận body_data (chứa các khớp đã trích xuất), frame ảnh, và dt (khoảng thời gian giữa các frame).
+        Nhận body_data (chứa các khớp đã trích xuất), frame ảnh (có thể None trên Web), và dt.
         Cập nhật: self.counter, self.stage, self.feedback, self.feedback_status, self.progress_pct, self.bar_y.
         """
         pass
@@ -30,3 +32,4 @@ class BaseExercise(ABC):
         self.feedback_status = "good"
         self.progress_pct = 0
         self.bar_y = 360
+        self.current_angle = None

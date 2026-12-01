@@ -162,3 +162,9 @@ cython_debug/
 # Local SQLite workout history
 data/*.db
 *.db-journal
+
+# Reports, slides, and local diagram images (excluded from source repo)
+*.pdf
+*.docx
+*.typ
+diagram/

@@ -12,6 +12,7 @@ class PushUpTracker(BaseExercise):
     """
     def __init__(self):
         super().__init__(name="PUSH-UP")
+        self.focus_joint = "elbow"
         self.smoother = AngleSmoother(alpha=0.45)
         self.down_duration = 0.0
         self.min_down_duration = 0.2  # Tối thiểu 0.2s ở pha hạ
@@ -46,13 +47,16 @@ class PushUpTracker(BaseExercise):
             self.down_duration = 0.0
             self.progress_pct = 0
             self.bar_y = 360
-            cv2.putText(frame, "CANH BAO: VUI LONG NAM XUONG DE HIT DAT", (30, 90),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
+            self.current_angle = None
+            if frame is not None:
+                cv2.putText(frame, "CANH BAO: VUI LONG NAM XUONG DE HIT DAT", (30, 90),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
             return
 
         # 2. Tính toán góc
         raw_elbow_angle = calculate_angle(shoulder, elbow, wrist)
         elbow_angle = self.smoother.update(raw_elbow_angle)
+        self.current_angle = elbow_angle
         body_angle = calculate_angle(shoulder, hip, knee)
 
         # 3. Tính tiến trình thanh phần trăm (100 độ = 100%, 150 độ = 0%)
@@ -107,9 +111,10 @@ class PushUpTracker(BaseExercise):
                 self.down_duration = 0.0
 
         # 6. Vẽ chỉ số góc và trạng thái ngay tại khuỷu tay
-        stage_color = (0, 255, 0) if self.stage == "DOWN" else (255, 255, 0)
-        cv2.putText(frame, f"{elbow_angle} deg [{self.stage}]", (elbow[0] + 15, elbow[1]),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, stage_color, 2, cv2.LINE_AA)
+        if frame is not None:
+            stage_color = (0, 255, 0) if self.stage == "DOWN" else (255, 255, 0)
+            cv2.putText(frame, f"{elbow_angle} deg [{self.stage}]", (elbow[0] + 15, elbow[1]),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, stage_color, 2, cv2.LINE_AA)
 
     def reset(self):
         super().reset()

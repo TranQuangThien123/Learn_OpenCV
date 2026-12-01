@@ -13,6 +13,7 @@ class SquatTracker(BaseExercise):
     """
     def __init__(self):
         super().__init__(name="SQUAT")
+        self.focus_joint = "knee"
         self.smoother = AngleSmoother(alpha=0.45)
         self.down_duration = 0.0
         self.min_down_duration = 0.2
@@ -43,13 +44,16 @@ class SquatTracker(BaseExercise):
             self.down_duration = 0.0
             self.progress_pct = 0
             self.bar_y = 360
-            cv2.putText(frame, "CANH BAO: VUI LONG DUNG THANG DE SQUAT", (30, 90),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
+            self.current_angle = None
+            if frame is not None:
+                cv2.putText(frame, "CANH BAO: VUI LONG DUNG THANG DE SQUAT", (30, 90),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2, cv2.LINE_AA)
             return
 
         # 2. Tính toán góc
         raw_knee_angle = calculate_angle(hip, knee, ankle)
         knee_angle = self.smoother.update(raw_knee_angle)
+        self.current_angle = knee_angle
         hip_angle = calculate_angle(shoulder, hip, knee)
         back_angle = hip_angle
 
@@ -105,9 +109,10 @@ class SquatTracker(BaseExercise):
                 self.down_duration = 0.0
 
         # 5. Vẽ góc và trạng thái trực tiếp ngay tại đầu gối
-        stage_color = (0, 255, 0) if self.stage == "DOWN" else (255, 255, 0)
-        cv2.putText(frame, f"{knee_angle} deg [{self.stage}]", (knee[0] + 15, knee[1]),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.55, stage_color, 2, cv2.LINE_AA)
+        if frame is not None:
+            stage_color = (0, 255, 0) if self.stage == "DOWN" else (255, 255, 0)
+            cv2.putText(frame, f"{knee_angle} deg [{self.stage}]", (knee[0] + 15, knee[1]),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.55, stage_color, 2, cv2.LINE_AA)
 
     def reset(self):
         super().reset()

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Fitness Multi-Tracker — Pro Workout Coach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- ================= SIDEBAR ĐIỀU KHIỂN ================= -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">⚡</div>
+        <div>
+          <h1>AI FITNESS PRO</h1>
+          <p class="brand-sub">Real-time Pose &amp; Form Coach</p>
+        </div>
+      </div>
+
+      <div class="conn-badge" id="connBadge">
+        <span class="dot" id="connDot"></span>
+        <span id="connText">Đang kết nối máy chủ...</span>
+      </div>
+
+      <!-- Nguồn hình ảnh: Webcam hoặc Video -->
+      <section class="control-group">
+        <label class="group-label">NGUỒN HÌNH ẢNH</label>
+        <div class="source-actions">
+          <button id="btnToggleCam" class="btn btn-primary">📷 Bắt đầu Webcam</button>
+          <label for="videoUpload" class="btn btn-outline file-btn" title="Tải video tập thử để demo nhanh">
+            🎬 Video mẫu
+          </label>
+          <input type="file" id="videoUpload" accept="video/*" hidden />
+        </div>
+        <label class="toggle-row compact-toggle">
+          <span>Lật gương (Mirror)</span>
+          <input type="checkbox" id="mirrorSwitch" checked />
+          <span class="slider-switch"></span>
+        </label>
+      </section>
+
+      <!-- Chọn bài tập -->
+      <section class="control-group">
+        <label class="group-label">CHỌN BÀI TẬP <span class="hint-key">[1 • 2 • 3]</span></label>
+        <div class="segmented" id="exerciseGroup">
+          <button class="seg-btn active" data-exercise="Push-up">Push-up</button>
+          <button class="seg-btn" data-exercise="Squat">Squat</button>
+          <button class="seg-btn" data-exercise="Plank">Plank</button>
+        </div>
+      </section>
+
+      <!-- Cài đặt mục tiêu -->
+      <section class="control-group">
+        <div class="label-flex">
+          <label class="group-label" for="targetSlider">MỤC TIÊU</label>
+          <span class="target-pill" id="targetLabel">15 reps</span>
+        </div>
+        <input type="range" id="targetSlider" min="5" max="60" step="5" value="15" class="range-slider" />
+      </section>
+
+      <!-- Bật/Tắt Voice Coach -->
+      <section class="control-group">
+        <label class="toggle-row">
+          <span>🔊 Trợ lý giọng nói <span class="hint-key">[M]</span></span>
+          <input type="checkbox" id="voiceSwitch" checked />
+          <span class="slider-switch"></span>
+        </label>
+      </section>
+
+      <!-- Các nút điều khiển phiên tập -->
+      <section class="control-group action-stack">
+        <button id="btnPause" class="btn btn-warning">⏸ TẠM DỪNG <span class="hint-key">[Space]</span></button>
+        <button id="btnReset" class="btn btn-secondary">🔄 RESET &amp; LƯU BUỔI TẬP <span class="hint-key">[R]</span></button>
+        <button id="btnHistory" class="btn btn-info">📊 LỊCH SỬ &amp; THỐNG KÊ</button>
+      </section>
+
+      <footer class="sidebar-footer">
+        <p>🔒 Quyền riêng tư: Hình ảnh xử lý trực tiếp trên trình duyệt, không lưu hay tải video lên mạng.</p>
+      </footer>
+    </aside>
+
+    <!-- ================= KHÔNG GIAN CHÍNH ================= -->
+    <main class="workspace">
+      <!-- Khung hiển thị Camera + Skeleton Canvas -->
+      <div class="stage-card">
+        <div class="hud-top-bar">
+          <div class="hud-chip" id="hudExercise">PUSH-UP</div>
+          <div class="hud-chip hud-subtle" id="hudSide">Góc nhìn: --</div>
+          <div class="hud-chip hud-subtle" id="hudFps">0 FPS</div>
+        </div>
+
+        <video id="inputVideo" playsinline muted></video>
+        <canvas id="outputCanvas"></canvas>
+
+        <!-- Thanh đo biên độ động tác dọc bên phải -->
+        <div class="depth-meter" title="Biên độ động tác">
+          <div class="depth-track">
+            <div class="depth-fill" id="depthFill"></div>
+          </div>
+          <span class="depth-pct" id="depthPct">0%</span>
+        </div>
+
+        <!-- Màn hình chờ khi chưa bật camera -->
+        <div class="stage-placeholder" id="stagePlaceholder">
+          <div class="placeholder-box">
+            <div class="placeholder-icon">🏋️</div>
+            <h2 id="placeholderTitle">Sẵn sàng tập luyện cùng AI</h2>
+            <p id="placeholderDesc">
+              Nhấn <strong>“📷 Bắt đầu Webcam”</strong> để theo dõi khung xương 33 khớp thời gian thực,
+              hoặc chọn <strong>“🎬 Video mẫu”</strong> để chạy thử trên video có sẵn.
+            </p>
+            <div class="guide-pills">
+              <span>💪 Push-up: Nằm ngang, hạ khuỷu ≤ 100°</span>
+              <span>🦵 Squat: Đứng thẳng, hạ gối ≤ 100°</span>
+              <span>⏱️ Plank: Giữ lưng thẳng 155°–180°</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thanh tiến độ mục tiêu -->
+      <div class="goal-bar-wrap">
+        <div class="goal-bar-fill" id="goalBarFill"></div>
+      </div>
+
+      <!-- 3 Thẻ thống kê thời gian thực (giống Desktop GUI) -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-title" id="scoreTitle">REPS HOÀN THÀNH</span>
+          <span class="stat-value text-green" id="scoreValue">0</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-title">TIẾN ĐỘ MỤC TIÊU</span>
+          <span class="stat-value text-cyan" id="goalValue">0%</span>
+        </div>
+
+        <div class="stat-card feedback-card status-good" id="feedbackCard">
+          <span class="stat-title">TRỢ LÝ FORM</span>
+          <span class="feedback-value" id="feedbackValue">SẴN SÀNG</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= MODAL LỊCH SỬ & THỐNG KÊ ================= -->
+  <div class="modal-backdrop hidden" id="historyModal">
+    <div class="modal-panel">
+      <header class="modal-header">
+        <h2>📊 Thống kê &amp; Lịch sử tập luyện</h2>
+        <div class="modal-actions">
+          <button id="btnRefreshHistory" class="btn btn-secondary btn-sm">Làm mới</button>
+          <button id="btnClearHistory" class="btn btn-danger btn-sm">Xóa lịch sử</button>
+          <button id="btnCloseHistory" class="btn btn-outline btn-sm">✕ Đóng</button>
+        </div>
+      </header>
+
+      <div class="summary-grid">
+        <div class="summary-item">
+          <span class="sum-label">TỔNG BUỔI TẬP</span>
+          <strong class="sum-val text-cyan" id="sumSessions">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="sum-label">TỔNG REPS</span>
+          <strong class="sum-val text-green" id="sumReps">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="sum-label">TỔNG PLANK</span>
+          <strong class="sum-val text-amber" id="sumPlank">0.0s</strong>
+        </div>
+        <div class="summary-item">
+          <span class="sum-label">KỶ LỤC CAO NHẤT</span>
+          <strong class="sum-val text-purple" id="sumBest">-</strong>
+        </div>
+      </div>
+
+      <div class="session-list" id="sessionList">
+        <p class="empty-note">Đang tải dữ liệu...</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
