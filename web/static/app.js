@@ -659,20 +659,20 @@ async function loadHistory() {
 
     const sessions = data.sessions || [];
     if (searchMeta) {
-      searchMeta.textContent = `⚡ Tìm thấy ${sessions.length} kết quả trong ${roundTripSec}s (Đạt chuẩn ≤ 10s)`;
+      searchMeta.textContent = `Tìm thấy ${sessions.length} kết quả`;
     }
 
     if (!sessions.length) {
       const hasFilter = Boolean(q) || ex !== "ALL";
       sessionList.innerHTML = hasFilter
         ? `<p class="empty-note">Không tìm thấy buổi tập nào khớp với bộ lọc hiện tại.</p>`
-        : `<p class="empty-note">Chưa có buổi tập nào được lưu. Hãy thực hiện vài reps rồi bấm <strong>Reset</strong> hoặc <strong>Đổi bài tập</strong> để lưu!</p>`;
+        : `<p class="empty-note">Chưa có buổi tập nào được lưu. Hãy hoàn thành một bài tập rồi bấm <strong>Lưu buổi tập</strong> để ghi lại thành tích!</p>`;
       return;
     }
 
     sessionList.innerHTML = sessions
       .map((s) => {
-        const scoreStr = s.unit === "s" ? `${Number(s.score).toFixed(1)}s` : `${Math.round(s.score)} reps`;
+        const scoreStr = s.unit === "s" ? `${Number(s.score).toFixed(1)}s` : `${Math.round(s.score)} nhịp`;
         const targetStr = s.target != null ? ` / Mục tiêu: ${Math.round(s.target)}` : "";
         const timeStr = String(s.created_at || "").replace("T", " ");
         return `
