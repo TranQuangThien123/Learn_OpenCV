@@ -8,26 +8,27 @@ const videoEl = document.getElementById("inputVideo");
 const canvasEl = document.getElementById("outputCanvas");
 const ctx = canvasEl.getContext("2d");
 
+const connBadge = document.getElementById("connBadge");
 const connDot = document.getElementById("connDot");
 const connText = document.getElementById("connText");
 const btnToggleCam = document.getElementById("btnToggleCam");
 const videoUpload = document.getElementById("videoUpload");
-const mirrorSwitch = document.getElementById("mirrorSwitch");
+const btnMirror = document.getElementById("btnMirror");
 const exerciseBtns = document.querySelectorAll(".seg-btn");
 const targetSlider = document.getElementById("targetSlider");
 const targetLabel = document.getElementById("targetLabel");
-const voiceSwitch = document.getElementById("voiceSwitch");
+const btnVoice = document.getElementById("btnVoice");
+const workoutControls = document.getElementById("workoutControls");
 const btnPause = document.getElementById("btnPause");
 const btnReset = document.getElementById("btnReset");
 const btnHistory = document.getElementById("btnHistory");
+const btnTheme = document.getElementById("btnTheme");
 
 const stagePlaceholder = document.getElementById("stagePlaceholder");
 const placeholderTitle = document.getElementById("placeholderTitle");
 const placeholderDesc = document.getElementById("placeholderDesc");
 
 const hudExercise = document.getElementById("hudExercise");
-const hudSide = document.getElementById("hudSide");
-const hudFps = document.getElementById("hudFps");
 const depthFill = document.getElementById("depthFill");
 const depthPct = document.getElementById("depthPct");
 const goalBarFill = document.getElementById("goalBarFill");
@@ -166,16 +167,12 @@ function connectWebSocket() {
 
   ws.onopen = () => {
     connDot.className = "dot online";
-    connText.textContent = "Server AI đã sẵn sàng";
+    connBadge.classList.add("hidden");
     awaitingServerAck = false;
   };
 
   ws.onmessage = (event) => {
     awaitingServerAck = false;
-    if (lastWsSendTs > 0) {
-      const rttSec = ((performance.now() - lastWsSendTs) / 1000).toFixed(2);
-      connText.textContent = `Server AI sẵn sàng • Phản hồi: ${rttSec}s`;
-    }
     const data = JSON.parse(event.data);
     if (data.type === "state") {
       serverState = { ...serverState, ...data };
@@ -186,7 +183,8 @@ function connectWebSocket() {
 
   ws.onclose = () => {
     connDot.className = "dot offline";
-    connText.textContent = "Mất kết nối — Đang thử lại...";
+    connText.textContent = "Mất kết nối mạng — Đang thử lại...";
+    connBadge.classList.remove("hidden");
     awaitingServerAck = false;
     setTimeout(connectWebSocket, 1800);
   };
@@ -200,10 +198,24 @@ function sendWs(payload) {
 }
 
 // ================= CẬP NHẬT GIAO DIỆN DASHBOARD =================
+function syncQuickToolButtons() {
+  if (btnVoice) {
+    const isMuted = Boolean(serverState.is_muted);
+    btnVoice.textContent = isMuted ? "🔇" : "🔊";
+    btnVoice.classList.toggle("active", !isMuted);
+    btnVoice.classList.toggle("muted", isMuted);
+    btnVoice.setAttribute("aria-pressed", String(!isMuted));
+  }
+  if (btnMirror) {
+    btnMirror.classList.toggle("active", isMirror);
+    btnMirror.classList.toggle("muted", !isMirror);
+    btnMirror.setAttribute("aria-pressed", String(isMirror));
+  }
+}
+
 function renderDashboardState() {
   const st = serverState;
   hudExercise.textContent = st.exercise.toUpperCase();
-  hudSide.textContent = st.active_side ? `Góc nhìn: ${st.active_side}` : "Góc nhìn: --";
 
   // Bài tập đang chọn
   exerciseBtns.forEach((btn) => {
@@ -211,7 +223,7 @@ function renderDashboardState() {
   });
 
   // Mục tiêu
-  const unitLabel = st.unit === "s" ? "giây" : "reps";
+  const unitLabel = st.unit === "s" ? "giây" : "nhịp";
   targetLabel.textContent = `${st.target} ${unitLabel}`;
   if (Number(targetSlider.value) !== st.target) {
     targetSlider.value = st.target;
@@ -222,7 +234,7 @@ function renderDashboardState() {
     scoreTitle.textContent = "THỜI GIAN GIỮ";
     scoreValue.textContent = `${Number(st.counter).toFixed(1)}s`;
   } else {
-    scoreTitle.textContent = "REPS HOÀN THÀNH";
+    scoreTitle.textContent = "SỐ NHỊP";
     scoreValue.textContent = String(st.counter);
   }
 
@@ -232,19 +244,25 @@ function renderDashboardState() {
   depthFill.style.height = `${st.rep_progress_pct}%`;
   depthPct.textContent = `${st.rep_progress_pct}%`;
 
-  // Trạng thái Form
+  // Trạng thái Tư thế
   feedbackValue.textContent = st.feedback;
   feedbackCard.className = `stat-card feedback-card status-${st.feedback_status}`;
 
+  // Ẩn/hiện cụm nút điều khiển khi chưa tập
+  const hasActiveSession = isMediaActive || Boolean(uploadedVideoUrl && isVideoEnded);
+  if (workoutControls) {
+    workoutControls.classList.toggle("hidden", !hasActiveSession);
+  }
+
   // Nút Tạm dừng / Phát lại khi video kết thúc
   if (uploadedVideoUrl && isVideoEnded) {
-    btnPause.innerHTML = `🔁 PHÁT LẠI VIDEO <span class="hint-key">[Space]</span>`;
+    btnPause.textContent = "🔁 Phát lại video";
     btnPause.className = "btn btn-success";
   } else if (st.is_paused) {
-    btnPause.innerHTML = `▶ TIẾP TỤC <span class="hint-key">[Space]</span>`;
+    btnPause.textContent = "▶ Tiếp tục";
     btnPause.className = "btn btn-success";
   } else {
-    btnPause.innerHTML = `⏸ TẠM DỪNG <span class="hint-key">[Space]</span>`;
+    btnPause.textContent = "⏸ Tạm dừng";
     btnPause.className = "btn btn-warning";
   }
 
@@ -257,7 +275,7 @@ function renderDashboardState() {
     }
   }
 
-  voiceSwitch.checked = !st.is_muted;
+  syncQuickToolButtons();
 }
 
 // ================= KHỞI TẠO MEDIAPIPE POSE LANDMARKER =================
@@ -312,11 +330,12 @@ function stopCurrentMedia() {
     uploadedVideoUrl = null;
   }
   videoEl.removeAttribute("src");
-  btnToggleCam.textContent = "📷 Bắt đầu Webcam";
+  btnToggleCam.textContent = "📷 Bắt đầu Camera";
   btnToggleCam.className = "btn btn-primary";
   stagePlaceholder.classList.remove("hidden");
-  placeholderTitle.textContent = "Đã dừng nguồn video";
-  placeholderDesc.textContent = "Nhấn “📷 Bắt đầu Webcam” hoặc chọn “🎬 Video mẫu” để tiếp tục tập luyện.";
+  placeholderTitle.textContent = "Đã dừng buổi tập";
+  placeholderDesc.textContent =
+    "Mở camera để huấn luyện viên ảo bắt đầu đếm nhịp và chỉnh tư thế cho bạn, hoặc chọn “🎬 Video mẫu” để tập thử ngay.";
   sendWs({ action: "save_session" });
   renderDashboardState();
 }
@@ -347,18 +366,18 @@ async function startWebcam() {
     await videoEl.play();
 
     isMirror = true;
-    mirrorSwitch.checked = true;
     isMediaActive = true;
     lastVideoTime = -1;
 
     stagePlaceholder.classList.add("hidden");
-    btnToggleCam.textContent = "⏹ Dừng Webcam";
+    btnToggleCam.textContent = "⏹ Dừng Camera";
     btnToggleCam.className = "btn btn-danger";
+    renderDashboardState();
     requestAnimationFrame(renderLoop);
   } catch (err) {
-    placeholderTitle.textContent = "Không thể truy cập Webcam";
+    placeholderTitle.textContent = "Không thể truy cập Camera";
     placeholderDesc.textContent =
-      "Vui lòng cấp quyền Camera cho trình duyệt (hoặc dùng HTTPS/localhost), hay chọn nút “🎬 Video mẫu” để thử nghiệm.";
+      "Vui lòng cấp quyền Camera cho trình duyệt, hoặc chọn nút “🎬 Video mẫu” để tập thử ngay.";
     console.error(err);
   }
 }
@@ -392,7 +411,6 @@ async function startUploadedVideo(file) {
     await videoEl.play();
 
     isMirror = false;
-    mirrorSwitch.checked = false;
     isMediaActive = true;
     lastVideoTime = -1;
 
@@ -552,7 +570,6 @@ function renderLoop() {
   if (dtMs > 0) {
     const instFps = 1000 / dtMs;
     smoothedFps = smoothedFps === 0 ? instFps : smoothedFps * 0.9 + instFps * 0.1;
-    hudFps.textContent = `${Math.round(smoothedFps)} FPS`;
   }
 
   if (videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
@@ -687,8 +704,9 @@ videoUpload.addEventListener("change", (e) => {
   }
 });
 
-mirrorSwitch.addEventListener("change", () => {
-  isMirror = mirrorSwitch.checked;
+btnMirror.addEventListener("click", () => {
+  isMirror = !isMirror;
+  syncQuickToolButtons();
 });
 
 exerciseBtns.forEach((btn) => {
@@ -700,15 +718,32 @@ exerciseBtns.forEach((btn) => {
 
 targetSlider.addEventListener("input", () => {
   const val = Number(targetSlider.value);
-  const unitLabel = serverState.unit === "s" ? "giây" : "reps";
+  const unitLabel = serverState.unit === "s" ? "giây" : "nhịp";
   targetLabel.textContent = `${val} ${unitLabel}`;
   sendWs({ action: "set_target", target: val });
 });
 
-voiceSwitch.addEventListener("change", () => {
+btnVoice.addEventListener("click", () => {
   ensureAudioContext();
   sendWs({ action: "toggle_mute" });
 });
+
+// Chuyển đổi giao diện Sáng / Tối
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("fitness_theme", theme);
+  if (btnTheme) {
+    btnTheme.textContent = theme === "dark" ? "☀️ Giao diện sáng" : "🌙 Giao diện tối";
+  }
+}
+
+applyTheme(localStorage.getItem("fitness_theme") || "light");
+if (btnTheme) {
+  btnTheme.addEventListener("click", () => {
+    const current = document.documentElement.getAttribute("data-theme") || "light";
+    applyTheme(current === "dark" ? "light" : "dark");
+  });
+}
 
 btnPause.addEventListener("click", () => {
   ensureAudioContext();

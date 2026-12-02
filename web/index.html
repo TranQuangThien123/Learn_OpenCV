@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Fitness Multi-Tracker — Pro Workout Coach</title>
+  <title>AI Fitness Multi-Tracker — Huấn luyện viên thể hình AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -17,35 +17,30 @@
         <div class="brand-icon">⚡</div>
         <div>
           <h1>AI FITNESS PRO</h1>
-          <p class="brand-sub">Real-time Pose &amp; Form Coach</p>
+          <p class="brand-sub">Huấn luyện viên thể hình AI</p>
         </div>
       </div>
 
-      <div class="conn-badge" id="connBadge">
-        <span class="dot" id="connDot"></span>
-        <span id="connText">Đang kết nối máy chủ...</span>
+      <div class="conn-badge offline hidden" id="connBadge">
+        <span class="dot offline" id="connDot"></span>
+        <span id="connText">Mất kết nối mạng — Đang thử lại...</span>
       </div>
 
-      <!-- Nguồn hình ảnh: Webcam hoặc Video -->
+      <!-- Bắt đầu tập: Camera hoặc Video mẫu -->
       <section class="control-group">
-        <label class="group-label">NGUỒN HÌNH ẢNH</label>
+        <label class="group-label">BẮT ĐẦU TẬP</label>
         <div class="source-actions">
-          <button id="btnToggleCam" class="btn btn-primary">📷 Bắt đầu Webcam</button>
-          <label for="videoUpload" class="btn btn-outline file-btn" title="Tải video tập thử để demo nhanh">
+          <button id="btnToggleCam" class="btn btn-primary">📷 Bắt đầu Camera</button>
+          <label for="videoUpload" class="btn btn-outline file-btn" title="Chọn video tập thử từ máy">
             🎬 Video mẫu
           </label>
           <input type="file" id="videoUpload" accept="video/*" hidden />
         </div>
-        <label class="toggle-row compact-toggle">
-          <span>Lật gương (Mirror)</span>
-          <input type="checkbox" id="mirrorSwitch" checked />
-          <span class="slider-switch"></span>
-        </label>
       </section>
 
       <!-- Chọn bài tập -->
       <section class="control-group">
-        <label class="group-label">CHỌN BÀI TẬP <span class="hint-key">[1 • 2 • 3]</span></label>
+        <label class="group-label">CHỌN BÀI TẬP</label>
         <div class="segmented" id="exerciseGroup">
           <button class="seg-btn active" data-exercise="Push-up">Push-up</button>
           <button class="seg-btn" data-exercise="Squat">Squat</button>
@@ -57,25 +52,15 @@
       <section class="control-group">
         <div class="label-flex">
           <label class="group-label" for="targetSlider">MỤC TIÊU</label>
-          <span class="target-pill" id="targetLabel">15 reps</span>
+          <span class="target-pill" id="targetLabel">15 nhịp</span>
         </div>
         <input type="range" id="targetSlider" min="5" max="60" step="5" value="15" class="range-slider" />
       </section>
 
-      <!-- Bật/Tắt Voice Coach -->
-      <section class="control-group">
-        <label class="toggle-row">
-          <span>🔊 Trợ lý giọng nói <span class="hint-key">[M]</span></span>
-          <input type="checkbox" id="voiceSwitch" checked />
-          <span class="slider-switch"></span>
-        </label>
-      </section>
-
-      <!-- Các nút điều khiển phiên tập -->
-      <section class="control-group action-stack">
-        <button id="btnPause" class="btn btn-warning">⏸ TẠM DỪNG <span class="hint-key">[Space]</span></button>
-        <button id="btnReset" class="btn btn-secondary">🔄 RESET &amp; LƯU BUỔI TẬP <span class="hint-key">[R]</span></button>
-        <button id="btnHistory" class="btn btn-info">📊 LỊCH SỬ &amp; THỐNG KÊ</button>
+      <!-- Các nút điều khiển phiên tập (chỉ hiện khi đang tập) -->
+      <section class="control-group action-stack hidden" id="workoutControls">
+        <button id="btnPause" class="btn btn-warning">⏸ Tạm dừng</button>
+        <button id="btnReset" class="btn btn-secondary">🔄 Làm mới &amp; Lưu buổi tập</button>
       </section>
 
       <footer class="sidebar-footer">
@@ -85,12 +70,23 @@
 
     <!-- ================= KHÔNG GIAN CHÍNH ================= -->
     <main class="workspace">
-      <!-- Khung hiển thị Camera + Skeleton Canvas -->
+      <div class="workspace-topbar">
+        <div class="topbar-spacer"></div>
+        <div class="topbar-actions">
+          <button id="btnTheme" class="btn btn-outline btn-sm" title="Chuyển giao diện Sáng / Tối">🌙 Giao diện tối</button>
+          <button id="btnHistory" class="btn btn-info btn-sm">📊 Lịch sử tập</button>
+        </div>
+      </div>
+
+      <!-- Khung hiển thị Camera + Canvas -->
       <div class="stage-card">
         <div class="hud-top-bar">
           <div class="hud-chip" id="hudExercise">PUSH-UP</div>
-          <div class="hud-chip hud-subtle" id="hudSide">Góc nhìn: --</div>
-          <div class="hud-chip hud-subtle" id="hudFps">0 FPS</div>
+        </div>
+
+        <div class="stage-quick-tools">
+          <button id="btnVoice" class="icon-pill-btn active" title="Bật / tắt trợ lý giọng nói" aria-pressed="true">🔊</button>
+          <button id="btnMirror" class="icon-pill-btn active" title="Lật gương camera" aria-pressed="true">🪞</button>
         </div>
 
         <video id="inputVideo" playsinline muted></video>
@@ -110,13 +106,13 @@
             <div class="placeholder-icon">🏋️</div>
             <h2 id="placeholderTitle">Sẵn sàng tập luyện cùng AI</h2>
             <p id="placeholderDesc">
-              Nhấn <strong>“📷 Bắt đầu Webcam”</strong> để theo dõi khung xương 33 khớp thời gian thực,
-              hoặc chọn <strong>“🎬 Video mẫu”</strong> để chạy thử trên video có sẵn.
+              Mở camera để huấn luyện viên ảo bắt đầu đếm nhịp và chỉnh tư thế cho bạn,
+              hoặc chọn <strong>“🎬 Video mẫu”</strong> để tập thử ngay.
             </p>
             <div class="guide-pills">
-              <span>💪 Push-up: Nằm ngang, hạ khuỷu ≤ 100°</span>
-              <span>🦵 Squat: Đứng thẳng, hạ gối ≤ 100°</span>
-              <span>⏱️ Plank: Giữ lưng thẳng 155°–180°</span>
+              <span>💪 Push-up: Hạ ngực sâu, giữ thẳng người</span>
+              <span>🦵 Squat: Đứng thẳng, hạ hông sâu ngang gối</span>
+              <span>⏱️ Plank: Giữ thẳng lưng và siết cơ bụng</span>
             </div>
           </div>
         </div>
@@ -127,10 +123,10 @@
         <div class="goal-bar-fill" id="goalBarFill"></div>
       </div>
 
-      <!-- 3 Thẻ thống kê thời gian thực (giống Desktop GUI) -->
+      <!-- 3 Thẻ thống kê thời gian thực -->
       <section class="stats-grid">
         <div class="stat-card">
-          <span class="stat-title" id="scoreTitle">REPS HOÀN THÀNH</span>
+          <span class="stat-title" id="scoreTitle">SỐ NHỊP</span>
           <span class="stat-value text-green" id="scoreValue">0</span>
         </div>
 
@@ -140,7 +136,7 @@
         </div>
 
         <div class="stat-card feedback-card status-good" id="feedbackCard">
-          <span class="stat-title">TRỢ LÝ FORM</span>
+          <span class="stat-title">TƯ THẾ</span>
           <span class="feedback-value" id="feedbackValue">SẴN SÀNG</span>
         </div>
       </section>
@@ -165,7 +161,7 @@
           <strong class="sum-val text-cyan" id="sumSessions">0</strong>
         </div>
         <div class="summary-item">
-          <span class="sum-label">TỔNG REPS</span>
+          <span class="sum-label">TỔNG SỐ NHỊP</span>
           <strong class="sum-val text-green" id="sumReps">0</strong>
         </div>
         <div class="summary-item">
@@ -178,13 +174,13 @@
         </div>
       </div>
 
-      <!-- Thanh Tìm kiếm & Lọc lịch sử (Đáp ứng chuẩn tốc độ tìm kiếm <= 10s) -->
+      <!-- Thanh Tìm kiếm & Lọc lịch sử -->
       <div class="search-toolbar">
         <input
           type="search"
           id="historySearchInput"
           class="search-input"
-          placeholder="🔍 Tìm theo ngày (VD: 2026-12-01), bài tập hoặc số reps..."
+          placeholder="🔍 Tìm theo ngày (VD: 2026-12-01), bài tập hoặc số nhịp..."
         />
         <select id="historyExerciseFilter" class="filter-select">
           <option value="ALL">Tất cả bài tập</option>
