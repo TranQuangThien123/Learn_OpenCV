@@ -202,7 +202,7 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
 
     app = FastAPI(
         title="AI Fitness Multi-Tracker Web",
-        description="Ứng dụng theo dõi thể dục thời gian thực bằng AI (MediaPipe + FastAPI + SQLite)",
+        description="Ứng dụng theo dõi thể dục thời gian thực bằng AI (MediaPipe + FastAPI + PostgreSQL/SQLite)",
         version="2.0.0",
     )
 
@@ -225,7 +225,11 @@ def create_app(db_path: Optional[str] = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health_check():
-        return {"status": "ok", "service": "AI Fitness Multi-Tracker Web"}
+        return {
+            "status": "ok",
+            "service": "AI Fitness Multi-Tracker Web",
+            "db_backend": history_db.backend,
+        }
 
     @app.get("/api/history")
     async def get_history(

@@ -1,6 +1,9 @@
 import os
+import sys
 import tempfile
+import types
 import unittest
+from unittest.mock import patch
 
 from core.history_db import WorkoutHistoryDB
 
@@ -77,6 +80,63 @@ class TestWorkoutHistoryDB(unittest.TestCase):
         combined = self.db.get_recent_sessions(exercise_name="Push-up", keyword="2026-12-01")
         self.assertEqual(len(combined), 1)
         self.assertEqual(combined[0]["score"], 15)
+
+    def test_postgres_backend_url_normalization_and_queries(self):
+        executed = []
+
+        class FakeCursor:
+            def __init__(self, sql):
+                self.sql = sql
+                self.rowcount = 2
+
+            def fetchone(self):
+                if "RETURNING id" in self.sql:
+                    return {"id": 99}
+                return {
+                    "total_sessions": 1,
+                    "total_reps": 12,
+                    "total_plank_sec": 0,
+                    "total_duration_sec": 25.0,
+                }
+
+            def fetchall(self):
+                return []
+
+        class FakeConn:
+            def execute(self, sql, params=()):
+                executed.append((sql, params))
+                return FakeCursor(sql)
+
+            def commit(self):
+                pass
+
+            def close(self):
+                pass
+
+        fake_psycopg = types.ModuleType("psycopg")
+        fake_psycopg.connect = lambda url, row_factory=None: FakeConn()
+        fake_rows = types.ModuleType("psycopg.rows")
+        fake_rows.dict_row = object()
+
+        with patch.dict(
+            sys.modules,
+            {"psycopg": fake_psycopg, "psycopg.rows": fake_rows},
+        ):
+            pg_db = WorkoutHistoryDB(database_url="postgres://user:pass@localhost:5432/fitness")
+            self.assertEqual(pg_db.backend, "postgres")
+            self.assertEqual(
+                pg_db.database_url,
+                "postgresql://user:pass@localhost:5432/fitness",
+            )
+            new_id = pg_db.save_session("Push-up", 12, "reps", target=15, duration_sec=25.0)
+            self.assertEqual(new_id, 99)
+            pg_db.get_recent_sessions(limit=5, exercise_name="Push-up", keyword="12")
+            stats = pg_db.get_summary_stats()
+            self.assertEqual(stats["total_reps"], 12)
+            self.assertEqual(pg_db.clear_history(), 2)
+
+        self.assertTrue(any("SERIAL PRIMARY KEY" in sql for sql, _ in executed))
+        self.assertTrue(any("%s" in sql and "RETURNING id" in sql for sql, _ in executed))
 
 
 if __name__ == "__main__":
