@@ -71,6 +71,7 @@ let ws = null;
 let mediaStream = null;
 let uploadedVideoUrl = null;
 let isMediaActive = false;
+let isVideoEnded = false;
 let isMirror = true;
 let awaitingServerAck = false;
 
@@ -235,13 +236,25 @@ function renderDashboardState() {
   feedbackValue.textContent = st.feedback;
   feedbackCard.className = `stat-card feedback-card status-${st.feedback_status}`;
 
-  // Nút Tạm dừng
-  if (st.is_paused) {
+  // Nút Tạm dừng / Phát lại khi video kết thúc
+  if (uploadedVideoUrl && isVideoEnded) {
+    btnPause.innerHTML = `🔁 PHÁT LẠI VIDEO <span class="hint-key">[Space]</span>`;
+    btnPause.className = "btn btn-success";
+  } else if (st.is_paused) {
     btnPause.innerHTML = `▶ TIẾP TỤC <span class="hint-key">[Space]</span>`;
     btnPause.className = "btn btn-success";
   } else {
     btnPause.innerHTML = `⏸ TẠM DỪNG <span class="hint-key">[Space]</span>`;
     btnPause.className = "btn btn-warning";
+  }
+
+  // Đồng bộ tạm dừng/tiếp tục với video mẫu đang phát
+  if (uploadedVideoUrl && isMediaActive && !isVideoEnded) {
+    if (st.is_paused && !videoEl.paused) {
+      videoEl.pause();
+    } else if (!st.is_paused && videoEl.paused && !videoEl.ended) {
+      videoEl.play().catch(() => {});
+    }
   }
 
   voiceSwitch.checked = !st.is_muted;
@@ -286,6 +299,8 @@ async function initPoseLandmarker() {
 // ================= QUẢN LÝ WEBCAM & VIDEO MẪU =================
 function stopCurrentMedia() {
   isMediaActive = false;
+  isVideoEnded = false;
+  awaitingServerAck = false;
   if (mediaStream) {
     mediaStream.getTracks().forEach((t) => t.stop());
     mediaStream = null;
@@ -303,11 +318,12 @@ function stopCurrentMedia() {
   placeholderTitle.textContent = "Đã dừng nguồn video";
   placeholderDesc.textContent = "Nhấn “📷 Bắt đầu Webcam” hoặc chọn “🎬 Video mẫu” để tiếp tục tập luyện.";
   sendWs({ action: "save_session" });
+  renderDashboardState();
 }
 
 async function startWebcam() {
   ensureAudioContext();
-  if (isMediaActive && mediaStream) {
+  if (isMediaActive) {
     stopCurrentMedia();
     return;
   }
@@ -366,7 +382,13 @@ async function startUploadedVideo(file) {
     uploadedVideoUrl = URL.createObjectURL(file);
     videoEl.srcObject = null;
     videoEl.src = uploadedVideoUrl;
-    videoEl.loop = true;
+    videoEl.loop = false;
+    isVideoEnded = false;
+    awaitingServerAck = false;
+    sendWs({ action: "reset" });
+    if (serverState.is_paused) {
+      sendWs({ action: "toggle_pause" });
+    }
     await videoEl.play();
 
     isMirror = false;
@@ -377,11 +399,57 @@ async function startUploadedVideo(file) {
     stagePlaceholder.classList.add("hidden");
     btnToggleCam.textContent = "⏹ Dừng Video";
     btnToggleCam.className = "btn btn-danger";
+    renderDashboardState();
     requestAnimationFrame(renderLoop);
   } catch (err) {
     console.error("Lỗi mở video mẫu:", err);
   }
 }
+
+async function replayUploadedVideo() {
+  if (!uploadedVideoUrl) return;
+  ensureAudioContext();
+  try {
+    isVideoEnded = false;
+    lastVideoTime = -1;
+    awaitingServerAck = false;
+    sendWs({ action: "reset" });
+    if (serverState.is_paused) {
+      sendWs({ action: "toggle_pause" });
+    }
+    videoEl.currentTime = 0;
+    await videoEl.play();
+    isMediaActive = true;
+    stagePlaceholder.classList.add("hidden");
+    renderDashboardState();
+    requestAnimationFrame(renderLoop);
+  } catch (err) {
+    console.error("Lỗi phát lại video mẫu:", err);
+  }
+}
+
+videoEl.addEventListener("ended", () => {
+  if (!uploadedVideoUrl) return;
+  isVideoEnded = true;
+  isMediaActive = false;
+  renderDashboardState();
+
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  if (w > 0 && h > 0) {
+    const msg = "⏹ Video đã kết thúc — Bấm [R] hoặc Phát lại để đếm từ đầu";
+    ctx.font = "700 15px Inter, sans-serif";
+    const tw = ctx.measureText(msg).width;
+    const boxW = Math.min(w - 24, tw + 32);
+    const bx = (w - boxW) / 2;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.beginPath();
+    ctx.roundRect(bx, h - 54, boxW, 38, 10);
+    ctx.fill();
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillText(msg, Math.max(20, (w - tw) / 2), h - 30);
+  }
+});
 
 // ================= VẼ SKELETON & CHỈ SỐ GÓC LÊN CANVAS =================
 function mapX(normX, width) {
@@ -476,7 +544,7 @@ function drawSkeletonAndOverlays(landmarks, w, h) {
 
 // ================= VÒNG LẶP XỬ LÝ THỜI GIAN THỰC =================
 function renderLoop() {
-  if (!isMediaActive) return;
+  if (!isMediaActive || (uploadedVideoUrl && (isVideoEnded || videoEl.ended))) return;
 
   const now = performance.now();
   const dtMs = now - lastFrameTs;
@@ -644,11 +712,19 @@ voiceSwitch.addEventListener("change", () => {
 
 btnPause.addEventListener("click", () => {
   ensureAudioContext();
+  if (uploadedVideoUrl && isVideoEnded) {
+    replayUploadedVideo();
+    return;
+  }
   sendWs({ action: "toggle_pause" });
 });
 
 btnReset.addEventListener("click", () => {
   ensureAudioContext();
+  if (uploadedVideoUrl) {
+    replayUploadedVideo();
+    return;
+  }
   sendWs({ action: "reset" });
 });
 
@@ -694,10 +770,18 @@ window.addEventListener("keydown", (e) => {
   } else if (e.key.toLowerCase() === "m") {
     sendWs({ action: "toggle_mute" });
   } else if (e.key.toLowerCase() === "r") {
-    sendWs({ action: "reset" });
+    if (uploadedVideoUrl) {
+      replayUploadedVideo();
+    } else {
+      sendWs({ action: "reset" });
+    }
   } else if (e.code === "Space" && document.activeElement?.tagName !== "BUTTON") {
     e.preventDefault();
-    sendWs({ action: "toggle_pause" });
+    if (uploadedVideoUrl && isVideoEnded) {
+      replayUploadedVideo();
+    } else {
+      sendWs({ action: "toggle_pause" });
+    }
   }
 });
 
